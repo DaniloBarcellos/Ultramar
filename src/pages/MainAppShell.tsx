@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { BottomNavBar, type AppTab } from '../components/BottomNavBar';
 import { DiscoverScreen } from './DiscoverScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { ProfileScreen } from './ProfileScreen';
 
 interface MainAppShellProps {
   isGuest: boolean;
@@ -53,16 +54,12 @@ export function MainAppShell({
 
       case 'profile':
         return (
-          <div className="flex-1 flex flex-col">
-            <h1 className="text-lg font-semibold text-[#4273B8] mb-2">
-              Profile
-            </h1>
-            <p className="text-sm opacity-80">
-              {isGuest
-                ? 'Sessão visitante ativa. Faça login com Google para publicar artes.'
-                : 'Seus registros de texto e imagens aparecerão aqui.'}
-            </p>
-          </div>
+          <ProfileScreen
+            isGuest={isGuest}
+            isDarkTheme={isDarkTheme}
+            onLogout={onLogout}
+            onSelectArtwork={handleSelectArtwork}
+          />
         );
 
       case 'settings':
