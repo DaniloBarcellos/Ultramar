@@ -12,7 +12,7 @@ export function WelcomeScreen({
   onGuestLogin
 }: WelcomeScreenProps) {
   return (
-    <div className="flex-1 flex flex-col items-center justify-between py-2">
+    <main className="flex-1 flex flex-col items-center justify-between px-6 pt-12 pb-8 overflow-y-auto">
       <div className="w-full flex-1 flex flex-col items-center justify-center gap-6">
         <img
           src={logoImage}
@@ -42,6 +42,6 @@ export function WelcomeScreen({
           Login sem conta
         </button>
       </div>
-    </div>
+    </main>
   );
 }

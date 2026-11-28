@@ -1,21 +1,40 @@
+import { useState } from 'react';
 import { MobileViewportFrame } from './components/MobileViewportFrame';
+import { MainAppShell } from './pages/MainAppShell';
 import { WelcomeScreen } from './pages/WelcomeScreen';
 
+type AuthMode = 'unauthenticated' | 'google' | 'guest';
+
 export function App() {
+  const [authMode, setAuthMode] = useState<AuthMode>('unauthenticated');
+
   const handleGoogleLogin = (): void => {
-    console.log('Google OAuth triggered');
+    setAuthMode('google');
   };
 
   const handleGuestLogin = (): void => {
-    console.log('Guest session triggered');
+    setAuthMode('guest');
   };
 
+  const handleLogout = (): void => {
+    setAuthMode('unauthenticated');
+  };
+
+  const isWelcomeVisible = authMode === 'unauthenticated';
+
   return (
-    <MobileViewportFrame>
-      <WelcomeScreen
-        onGoogleLogin={handleGoogleLogin}
-        onGuestLogin={handleGuestLogin}
-      />
+    <MobileViewportFrame hasGradient={isWelcomeVisible}>
+      {isWelcomeVisible ? (
+        <WelcomeScreen
+          onGoogleLogin={handleGoogleLogin}
+          onGuestLogin={handleGuestLogin}
+        />
+      ) : (
+        <MainAppShell
+          isGuest={authMode === 'guest'}
+          onLogout={handleLogout}
+        />
+      )}
     </MobileViewportFrame>
   );
 }

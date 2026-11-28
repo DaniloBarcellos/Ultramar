@@ -1,0 +1,69 @@
+import { useRef, type MouseEvent } from 'react';
+import { ArtworkCard, type ArtworkCardItem } from './ArtworkCard';
+
+const rowRef = useRef<HTMLDivElement | null>(null);
+  const isDraggingRef = useRef<boolean>(false);
+  const startXRef = useRef<number>(0);
+  const scrollLeftRef = useRef<number>(0);
+  const hasMovedRef = useRef<boolean>(false);
+
+  const handleMouseDown = (event: MouseEvent<HTMLDivElement>): void => {
+    const container = rowRef.current;
+    if (!container) return;
+
+    isDraggingRef.current = true;
+    hasMovedRef.current = false;
+    startXRef.current = event.pageX - container.offsetLeft;
+    scrollLeftRef.current = container.scrollLeft;
+  };
+
+  const handleMouseMove = (event: MouseEvent<HTMLDivElement>): void => {
+    const container = rowRef.current;
+    if (!isDraggingRef.current || !container) return;
+
+    event.preventDefault();
+    const currentX = event.pageX - container.offsetLeft;
+    const distance = currentX - startXRef.current;
+
+    if (Math.abs(distance) > 4) {
+      hasMovedRef.current = true;
+    }
+
+    container.scrollLeft = scrollLeftRef.current - distance;
+  };
+
+  const handleMouseUpOrLeave = (): void => {
+    isDraggingRef.current = false;
+  };
+
+  const handleCardSelect = (cardId: string): void => {
+    if (hasMovedRef.current) {
+      hasMovedRef.current = false;
+      return;
+    }
+    onSelectCard(cardId);
+  };
+
+  return (
+    <section className="w-full space-y-2.5">
+      <h2 className="text-sm font-semibold text-[#4273B8]">{title}</h2>
+
+      <div
+        ref={rowRef}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUpOrLeave}
+        onMouseLeave={handleMouseUpOrLeave}
+        className="-mr-5 pr-5 flex items-center gap-2.5 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1 cursor-grab active:cursor-grabbing select-none"
+      >
+        {items.map((item) => (
+          <ArtworkCard
+            key={item.id}
+            item={item}
+            variant="carousel"
+            onSelect={handleCardSelect}
+          />
+        ))}
+      </div>
+    </section>
+  );
