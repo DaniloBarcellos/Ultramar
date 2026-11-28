@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
+import type { ArtworkCardItem } from '../components/ArtworkCard';
 import { BottomNavBar, type AppTab } from '../components/BottomNavBar';
+import { ArtworkDetailScreen } from './ArtworkDetailScreen';
 import { DiscoverScreen } from './DiscoverScreen';
-import { SettingsScreen } from './SettingsScreen';
 import { ProfileScreen } from './ProfileScreen';
+import { SettingsScreen } from './SettingsScreen';
 
 interface MainAppShellProps {
   isGuest: boolean;
@@ -18,11 +20,19 @@ export function MainAppShell({
   onLogout
 }: MainAppShellProps) {
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
+  const [selectedArtwork, setSelectedArtwork] =
+    useState<ArtworkCardItem | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
-  const handleSelectArtwork = (artworkId: string): void => {
-    console.log('Selected artwork:', artworkId);
-  };
+  if (selectedArtwork) {
+    return (
+      <ArtworkDetailScreen
+        artwork={selectedArtwork}
+        isDarkTheme={isDarkTheme}
+        onBack={() => setSelectedArtwork(null)}
+      />
+    );
+  }
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -48,7 +58,7 @@ export function MainAppShell({
         return (
           <DiscoverScreen
             scrollContainerRef={mainScrollRef}
-            onSelectArtwork={handleSelectArtwork}
+            onSelectArtwork={setSelectedArtwork}
           />
         );
 
@@ -58,7 +68,7 @@ export function MainAppShell({
             isGuest={isGuest}
             isDarkTheme={isDarkTheme}
             onLogout={onLogout}
-            onSelectArtwork={handleSelectArtwork}
+            onSelectArtwork={setSelectedArtwork}
           />
         );
 

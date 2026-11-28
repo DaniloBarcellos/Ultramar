@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AvatarUploadModal } from '../components/AvatarUploadModal';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
+import type { ArtworkCardItem } from '../components/ArtworkCard';
 import {
   PROFILE_FAVORITE_CARDS,
   PROFILE_MEDALS
@@ -12,7 +13,7 @@ interface ProfileScreenProps {
   isGuest: boolean;
   isDarkTheme: boolean;
   onLogout: () => void;
-  onSelectArtwork: (artworkId: string) => void;
+  onSelectArtwork: (artwork: ArtworkCardItem) => void;
 }
 
 export function ProfileScreen({
@@ -269,7 +270,7 @@ export function ProfileScreen({
               <button
                 key={card.id}
                 type="button"
-                onClick={() => onSelectArtwork(card.id)}
+                onClick={() => onSelectArtwork(card)}
                 aria-label={card.title ?? card.id}
                 style={{ backgroundColor: card.colorHex }}
                 className="w-full h-32 rounded-xl border border-[#E9E8FF]/15 hover:border-[#467DD1] active:scale-[0.98] transition-all cursor-pointer shadow-sm"

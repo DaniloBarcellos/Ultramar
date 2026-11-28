@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import { ArtworkCard } from '../components/ArtworkCard';
+import { ArtworkCard, type ArtworkCardItem } from '../components/ArtworkCard';
 import { ArtworkCarouselRow } from '../components/ArtworkCarouselRow';
 import {
   DISCOVER_SECTIONS,
@@ -9,7 +9,7 @@ import {
 
 interface DiscoverScreenProps {
   scrollContainerRef: RefObject<HTMLElement | null>;
-  onSelectArtwork: (artworkId: string) => void;
+  onSelectArtwork: (artwork: ArtworkCardItem) => void;
 }
 
 export function DiscoverScreen({

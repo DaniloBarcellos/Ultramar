@@ -4,7 +4,7 @@ import { ArtworkCard, type ArtworkCardItem } from './ArtworkCard';
 interface ArtworkCarouselRowProps {
   title: string;
   items: readonly ArtworkCardItem[];
-  onSelectCard: (cardId: string) => void;
+  onSelectCard: (item: ArtworkCardItem) => void;
 }
 
 export function ArtworkCarouselRow({
@@ -52,7 +52,7 @@ export function ArtworkCarouselRow({
       hasMovedRef.current = false;
       return;
     }
-    onSelectCard(cardId);
+    onSelectCard(item);
   };
 
   return (

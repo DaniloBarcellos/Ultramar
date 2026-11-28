@@ -9,7 +9,7 @@ export interface ArtworkCardItem {
 interface ArtworkCardProps {
   item: ArtworkCardItem;
   variant?: ArtworkCardVariant;
-  onSelect: (id: string) => void;
+  onSelect: (item: ArtworkCardItem) => void;
 }
 
 export function ArtworkCard({
@@ -25,7 +25,7 @@ export function ArtworkCard({
   return (
     <button
       type="button"
-      onClick={() => onSelect(item.id)}
+      onClick={() => onSelect(item)}
       aria-label={item.title ?? `Abrir item ${item.id}`}
       style={{ backgroundColor: item.colorHex }}
       className={`${dimensionsClass} border border-[#E9E8FF]/15 hover:border-[#467DD1] active:scale-[0.98] transition-all cursor-pointer shadow-sm`}
