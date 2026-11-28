@@ -1,0 +1,119 @@
+import { useState } from 'react';
+import { CancelSubscriptionModal } from '../components/CancelSubscriptionModal';
+import { ProAccountCheckoutModal } from '../components/ProAccountCheckoutModal';
+import { ToggleSwitch } from '../components/ToggleSwitch';
+
+interface SettingsScreenProps {
+  isDarkTheme: boolean;
+  onToggleDarkTheme: (enabled: boolean) => void;
+  onConfirmSubscriptionCancel: () => void;
+}
+
+export function SettingsScreen({
+  isDarkTheme,
+  onToggleDarkTheme,
+  onConfirmSubscriptionCancel
+}: SettingsScreenProps) {
+  const [isContentFilterEnabled, setIsContentFilterEnabled] =
+    useState<boolean>(false);
+  const [isProAccount, setIsProAccount] = useState<boolean>(false);
+  const [isProModalOpen, setIsProModalOpen] = useState<boolean>(false);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState<boolean>(false);
+
+  const handleProToggleChange = (nextValue: boolean): void => {
+    if (nextValue) {
+      setIsProModalOpen(true);
+    } else {
+      setIsProAccount(false);
+    }
+  };
+
+  const handleConfirmProPurchase = (): void => {
+    setIsProAccount(true);
+    setIsProModalOpen(false);
+  };
+
+  const handleSubscriptionToggleChange = (nextValue: boolean): void => {
+    if (nextValue) {
+      setIsCancelModalOpen(true);
+    }
+  };
+
+  return (
+    <div className="flex-1 flex flex-col gap-7 pt-2">
+      <div className="flex items-center justify-between gap-4">
+        <span className="text-base font-medium text-[#4273B8]">
+          Fundo escuro
+        </span>
+        <ToggleSwitch
+          checked={isDarkTheme}
+          onChange={onToggleDarkTheme}
+          ariaLabel="Alternar fundo escuro"
+        />
+      </div>
+
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-base font-medium text-[#4273B8]">
+            Filtro de conteúdo
+          </h2>
+          <p className="text-xs opacity-75">
+            Não exibir conteúdo possivelmente sensível
+          </p>
+        </div>
+        <ToggleSwitch
+          checked={isContentFilterEnabled}
+          onChange={setIsContentFilterEnabled}
+          ariaLabel="Alternar filtro de conteúdo"
+        />
+      </div>
+
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-base font-medium text-[#4273B8]">
+            Mudar tipo de conta
+          </h2>
+          <p className="text-xs opacity-75">
+            {isProAccount
+              ? 'Sua conta já está configurada como profissional.'
+              : 'Mude a sua conta para profissional.'}
+          </p>
+        </div>
+        <ToggleSwitch
+          checked={isProAccount}
+          onChange={handleProToggleChange}
+          ariaLabel="Mudar tipo de conta para profissional"
+        />
+      </div>
+
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1 max-w-[240px]">
+          <h2 className="text-base font-medium text-[#4273B8]">Assinatura</h2>
+          <p className="text-xs leading-relaxed opacity-75">
+            Está ativa no momento. Caso deseje encerrar, ative a opção e
+            confirme a sua senha. Sua conta ficará conosco por até 6 meses.
+          </p>
+        </div>
+        <ToggleSwitch
+          checked={isCancelModalOpen}
+          onChange={handleSubscriptionToggleChange}
+          ariaLabel="Encerrar assinatura"
+        />
+      </div>
+
+      <ProAccountCheckoutModal
+        isOpen={isProModalOpen}
+        isDarkTheme={isDarkTheme}
+        onClose={() => setIsProModalOpen(false)}
+        onConfirmPurchase={handleConfirmProPurchase}
+      />
+
+      <CancelSubscriptionModal
+        isOpen={isCancelModalOpen}
+        isDarkTheme={isDarkTheme}
+        onClose={() => setIsCancelModalOpen(false)}
+        onConfirmCancel={onConfirmSubscriptionCancel}
+      />
+    </div>
+  );
+}

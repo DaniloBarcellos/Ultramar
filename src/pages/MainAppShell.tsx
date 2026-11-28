@@ -1,13 +1,21 @@
 import { useRef, useState } from 'react';
 import { BottomNavBar, type AppTab } from '../components/BottomNavBar';
 import { DiscoverScreen } from './DiscoverScreen';
+import { SettingsScreen } from './SettingsScreen';
 
 interface MainAppShellProps {
   isGuest: boolean;
+  isDarkTheme: boolean;
+  onToggleDarkTheme: (enabled: boolean) => void;
   onLogout: () => void;
 }
 
-export function MainAppShell({ isGuest, onLogout }: MainAppShellProps) {
+export function MainAppShell({
+  isGuest,
+  isDarkTheme,
+  onToggleDarkTheme,
+  onLogout
+}: MainAppShellProps) {
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
@@ -49,7 +57,7 @@ export function MainAppShell({ isGuest, onLogout }: MainAppShellProps) {
             <h1 className="text-lg font-semibold text-[#4273B8] mb-2">
               Profile
             </h1>
-            <p className="text-sm text-[#E9E8FF]/80">
+            <p className="text-sm opacity-80">
               {isGuest
                 ? 'Sessão visitante ativa. Faça login com Google para publicar artes.'
                 : 'Seus registros de texto e imagens aparecerão aqui.'}
@@ -59,24 +67,11 @@ export function MainAppShell({ isGuest, onLogout }: MainAppShellProps) {
 
       case 'settings':
         return (
-          <div className="flex-1 flex flex-col justify-between">
-            <div>
-              <h1 className="text-lg font-semibold text-[#4273B8] mb-2">
-                Settings
-              </h1>
-              <p className="text-sm text-[#E9E8FF]/80">
-                Preferências da conta e privacidade.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onLogout}
-              className="w-full py-3 px-4 rounded-xl border border-[#4273B8] text-[#4273B8] hover:bg-[#4273B8] hover:text-[#E9E8FF] text-sm font-medium transition-colors cursor-pointer"
-            >
-              Sair da conta
-            </button>
-          </div>
+          <SettingsScreen
+            isDarkTheme={isDarkTheme}
+            onToggleDarkTheme={onToggleDarkTheme}
+            onConfirmSubscriptionCancel={onLogout}
+          />
         );
     }
   };
@@ -90,7 +85,11 @@ export function MainAppShell({ isGuest, onLogout }: MainAppShellProps) {
         {renderTabContent()}
       </main>
 
-      <BottomNavBar activeTab={activeTab} onSelectTab={setActiveTab} />
+      <BottomNavBar
+        activeTab={activeTab}
+        isDarkTheme={isDarkTheme}
+        onSelectTab={setActiveTab}
+      />
     </div>
   );
 }

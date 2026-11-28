@@ -1,7 +1,18 @@
 import { useRef, type MouseEvent } from 'react';
 import { ArtworkCard, type ArtworkCardItem } from './ArtworkCard';
 
-const rowRef = useRef<HTMLDivElement | null>(null);
+interface ArtworkCarouselRowProps {
+  title: string;
+  items: readonly ArtworkCardItem[];
+  onSelectCard: (cardId: string) => void;
+}
+
+export function ArtworkCarouselRow({
+  title,
+  items,
+  onSelectCard
+}: ArtworkCarouselRowProps) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const isDraggingRef = useRef<boolean>(false);
   const startXRef = useRef<number>(0);
   const scrollLeftRef = useRef<number>(0);
@@ -54,7 +65,7 @@ const rowRef = useRef<HTMLDivElement | null>(null);
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUpOrLeave}
         onMouseLeave={handleMouseUpOrLeave}
-        className="-mr-5 pr-5 flex items-center gap-2.5 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1 cursor-grab active:cursor-grabbing select-none"
+        className="-mr-5 pr-5 flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 cursor-grab active:cursor-grabbing select-none"
       >
         {items.map((item) => (
           <ArtworkCard
@@ -67,3 +78,4 @@ const rowRef = useRef<HTMLDivElement | null>(null);
       </div>
     </section>
   );
+}

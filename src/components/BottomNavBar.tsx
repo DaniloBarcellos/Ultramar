@@ -2,6 +2,7 @@ export type AppTab = 'feed' | 'discover' | 'profile' | 'settings';
 
 interface BottomNavBarProps {
   activeTab: AppTab;
+  isDarkTheme: boolean;
   onSelectTab: (tab: AppTab) => void;
 }
 
@@ -87,7 +88,11 @@ export function BottomNavBar({ activeTab, onSelectTab }: BottomNavBarProps) {
   return (
     <nav
       aria-label="Navegação principal"
-      className="w-full border-t border-[#E9E8FF]/15 bg-[#1A1A1A] px-4 py-3.5 flex items-center justify-around shrink-0"
+      className="`w-full border-t px-4 py-3.5 flex items-center justify-around shrink-0 transition-colors ${
+        isDarkTheme
+          ? 'border-[#E9E8FF]/15 bg-[#1A1A1A]'
+          : 'border-[#1A1A1A]/15 bg-[#F4F5FA]'
+      }`"
     >
       {NAV_ITEMS.map((item) => {
         const isActive = activeTab === item.id;

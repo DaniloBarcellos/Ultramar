@@ -7,6 +7,7 @@ type AuthMode = 'unauthenticated' | 'google' | 'guest';
 
 export function App() {
   const [authMode, setAuthMode] = useState<AuthMode>('unauthenticated');
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(true);
 
   const handleGoogleLogin = (): void => {
     setAuthMode('google');
@@ -23,7 +24,10 @@ export function App() {
   const isWelcomeVisible = authMode === 'unauthenticated';
 
   return (
-    <MobileViewportFrame hasGradient={isWelcomeVisible}>
+    <MobileViewportFrame
+      hasGradient={isWelcomeVisible}
+      isDarkTheme={isDarkTheme}
+    >
       {isWelcomeVisible ? (
         <WelcomeScreen
           onGoogleLogin={handleGoogleLogin}
@@ -32,6 +36,8 @@ export function App() {
       ) : (
         <MainAppShell
           isGuest={authMode === 'guest'}
+          isDarkTheme={isDarkTheme}
+          onToggleDarkTheme={setIsDarkTheme}
           onLogout={handleLogout}
         />
       )}
