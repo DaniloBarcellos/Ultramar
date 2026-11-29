@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
 import { BottomNavBar, type AppTab } from '../components/BottomNavBar';
+import { ArtistProfileScreen } from './ArtistProfileScreen';
 import { ArtworkDetailScreen } from './ArtworkDetailScreen';
 import { DiscoverScreen } from './DiscoverScreen';
 import { ProfileScreen } from './ProfileScreen';
 import { SettingsScreen } from './SettingsScreen';
 
+export type AccountRole = 'common' | 'artist';
+
 interface MainAppShellProps {
+  accountRole: AccountRole;
   isGuest: boolean;
   isDarkTheme: boolean;
   onToggleDarkTheme: (enabled: boolean) => void;
@@ -14,6 +18,7 @@ interface MainAppShellProps {
 }
 
 export function MainAppShell({
+  accountRole,
   isGuest,
   isDarkTheme,
   onToggleDarkTheme,
@@ -63,7 +68,13 @@ export function MainAppShell({
         );
 
       case 'profile':
-        return (
+        return accountRole === 'artist' ? (
+          <ArtistProfileScreen
+            isDarkTheme={isDarkTheme}
+            onLogout={onLogout}
+            onSelectArtwork={setSelectedArtwork}
+          />
+        ) : (
           <ProfileScreen
             isGuest={isGuest}
             isDarkTheme={isDarkTheme}

@@ -85,7 +85,7 @@ export function DiscoverScreen({
           onClick={() => setIsFilterMenuOpen((prev) => !prev)}
           aria-label="Filtrar seções"
           aria-expanded={isFilterMenuOpen}
-          className="px-3.5 py-1.5 rounded-full border border-[#E9E8FF]/25 hover:border-[#467DD1] text-[#467DD1] flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer"
+          className="p-2 rounded-full border border-[#E9E8FF]/25 hover:border-[#467DD1] text-[#467DD1] flex items-center justify-center transition-colors cursor-pointer"
         >
           <svg
             viewBox="0 0 24 24"
@@ -94,11 +94,10 @@ export function DiscoverScreen({
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="w-3.5 h-3.5"
+            className="w-4 h-4"
           >
             <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
           </svg>
-          <span>F</span>
         </button>
 
         {isFilterMenuOpen && (

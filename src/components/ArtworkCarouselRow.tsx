@@ -36,7 +36,7 @@ export function ArtworkCarouselRow({
     const currentX = event.pageX - container.offsetLeft;
     const distance = currentX - startXRef.current;
 
-    if (Math.abs(distance) > 4) {
+    if (Math.abs(distance) > 8) {
       hasMovedRef.current = true;
     }
 
@@ -47,7 +47,7 @@ export function ArtworkCarouselRow({
     isDraggingRef.current = false;
   };
 
-  const handleCardSelect = (cardId: string): void => {
+  const handleCardSelect = (item: ArtworkCardItem): void => {
     if (hasMovedRef.current) {
       hasMovedRef.current = false;
       return;
