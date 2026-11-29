@@ -6,6 +6,7 @@ interface ArtworkDetailScreenProps {
   artwork: ArtworkCardItem;
   isDarkTheme: boolean;
   onBack: () => void;
+  onOpenOwnerProfile: () => void;
 }
 
 const MIN_ZOOM = 1;
@@ -16,8 +17,19 @@ const PLACEHOLDER_DESCRIPTION =
 export function ArtworkDetailScreen({
   artwork,
   isDarkTheme,
-  onBack
+  onBack,
+  onOpenOwnerProfile
 }: ArtworkDetailScreenProps) {
+  const safeArtwork: ArtworkCardItem =
+    typeof artwork === 'string'
+      ? { id: artwork, colorHex: '#264653', title: 'Título' }
+      : {
+          id: artwork?.id ?? 'artwork-default',
+          colorHex: artwork?.colorHex ?? '#264653',
+          title: artwork?.title ?? 'Título',
+          rating: artwork?.rating
+        };
+
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [rating, setRating] = useState<number>(0);
   const [isFavorited, setIsFavorited] = useState<boolean>(false);
@@ -77,7 +89,7 @@ export function ArtworkDetailScreen({
         >
           <div
             style={{
-              backgroundColor: artwork.colorHex,
+              backgroundColor: safeArtwork.colorHex,
               transform: `scale(${zoomScale})`
             }}
             className="w-full h-full transition-transform duration-150 origin-center flex items-center justify-center"
@@ -121,16 +133,20 @@ export function ArtworkDetailScreen({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold text-[#4273B8] leading-tight">
-                {artwork.title ?? 'Título'}
+                {safeArtwork.title ?? 'Título'}
               </h1>
               <p className="text-sm font-medium text-[#4273B8]/90 mt-0.5">
                 Subtítulo
               </p>
             </div>
 
-            <span className="text-xs font-medium text-[#4273B8] pt-1 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenOwnerProfile}
+              className="text-xs font-medium text-[#4273B8] hover:text-[#467DD1] underline-offset-2 hover:underline pt-1 shrink-0 cursor-pointer"
+            >
               Nome owner
-            </span>
+            </button>
           </div>
 
           <div className="space-y-1">

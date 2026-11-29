@@ -4,6 +4,7 @@ import { BottomNavBar, type AppTab } from '../components/BottomNavBar';
 import { ArtistProfileScreen } from './ArtistProfileScreen';
 import { ArtworkDetailScreen } from './ArtworkDetailScreen';
 import { DiscoverScreen } from './DiscoverScreen';
+import type { Post24Data } from './Post24Screen';
 import { ProfileScreen } from './ProfileScreen';
 import { SettingsScreen } from './SettingsScreen';
 
@@ -27,7 +28,25 @@ export function MainAppShell({
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
   const [selectedArtwork, setSelectedArtwork] =
     useState<ArtworkCardItem | null>(null);
+  const [isViewingArtistOwner, setIsViewingArtistOwner] =
+    useState<boolean>(false);
+  const [activePost24, setActivePost24] = useState<Post24Data | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
+
+  const currentUserName =
+    accountRole === 'artist' ? 'João Ferreira' : 'Letícia Lima Soares';
+
+  const handlePublishPost24 = (title: string, body: string): void => {
+    setActivePost24({
+      title,
+      body,
+      createdAtLabel: '29/11/2026',
+      likes: 0,
+      dislikes: 0,
+      userReaction: null,
+      comments: []
+    });
+  };
 
   if (selectedArtwork) {
     return (
@@ -35,11 +54,31 @@ export function MainAppShell({
         artwork={selectedArtwork}
         isDarkTheme={isDarkTheme}
         onBack={() => setSelectedArtwork(null)}
+        onOpenOwnerProfile={() => {
+          setSelectedArtwork(null);
+          setIsViewingArtistOwner(true);
+        }}
       />
     );
   }
 
   const renderTabContent = () => {
+    if (isViewingArtistOwner) {
+      return (
+        <ArtistProfileScreen
+          isDarkTheme={isDarkTheme}
+          isOwnerView={accountRole === 'artist'}
+          currentUserName={currentUserName}
+          activePost24={activePost24}
+          onPublishPost24={handlePublishPost24}
+          onUpdatePost24={setActivePost24}
+          onLogout={onLogout}
+          onBackFromVisitor={() => setIsViewingArtistOwner(false)}
+          onSelectArtwork={setSelectedArtwork}
+        />
+      );
+    }
+
     switch (activeTab) {
       case 'feed':
         return (
@@ -71,6 +110,11 @@ export function MainAppShell({
         return accountRole === 'artist' ? (
           <ArtistProfileScreen
             isDarkTheme={isDarkTheme}
+            isOwnerView={true}
+            currentUserName={currentUserName}
+            activePost24={activePost24}
+            onPublishPost24={handlePublishPost24}
+            onUpdatePost24={setActivePost24}
             onLogout={onLogout}
             onSelectArtwork={setSelectedArtwork}
           />
@@ -106,7 +150,10 @@ export function MainAppShell({
       <BottomNavBar
         activeTab={activeTab}
         isDarkTheme={isDarkTheme}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => {
+          setIsViewingArtistOwner(false);
+          setActiveTab(tab);
+        }}
       />
     </div>
   );

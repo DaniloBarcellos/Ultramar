@@ -101,6 +101,23 @@ export function SettingsScreen({
         />
       </div>
 
+      <div className="mt-auto pt-6 border-t border-[#467DD1]/20 flex flex-col gap-1.5">
+        <span className="text-sm font-semibold text-[#4273B8]">
+          Fale conosco
+        </span>
+        <input
+          type="text"
+          readOnly
+          value="ultramar.contato.exemplo@gmail.com"
+          aria-label="E-mail de contato"
+          className={`w-full px-3 py-2 rounded-xl border text-xs text-[#4273B8] select-all focus:outline-none ${
+            isDarkTheme
+              ? 'bg-[#222226] border-[#E9E8FF]/15'
+              : 'bg-[#FFFFFF] border-[#1A1A1A]/15'
+          }`}
+        />
+      </div>
+
       <ProAccountCheckoutModal
         isOpen={isProModalOpen}
         isDarkTheme={isDarkTheme}

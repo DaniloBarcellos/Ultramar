@@ -7,12 +7,20 @@ import {
   ARTIST_RECENT_WORKS,
   ARTIST_TOP_RATED
 } from '../data/artist-profile-mock';
+import { Post24Screen, type Post24Data } from './Post24Screen';
+import { ArtistAnalyticsScreen } from './ArtistAnalyticsScreen';
 
 type ArtistSubPage = 'none' | 'analytics' | 'new-artwork' | 'post-24';
 
 interface ArtistProfileScreenProps {
   isDarkTheme: boolean;
+  isOwnerView?: boolean;
+  currentUserName: string;
+  activePost24: Post24Data | null;
+  onPublishPost24: (title: string, body: string) => void;
+  onUpdatePost24: (updatedPost: Post24Data) => void;
   onLogout: () => void;
+  onBackFromVisitor?: () => void;
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
 }
 
@@ -22,7 +30,13 @@ const MEDAL_COLORS: readonly string[] = ['#F59E0B', '#9CA3AF', '#B45309'];
 
 export function ArtistProfileScreen({
   isDarkTheme,
+  isOwnerView = true,
+  currentUserName,
+  activePost24,
+  onPublishPost24,
+  onUpdatePost24,
   onLogout,
+  onBackFromVisitor,
   onSelectArtwork
 }: ArtistProfileScreenProps) {
   const [artistName, setArtistName] = useState<string>('João Ferreira');
@@ -38,7 +52,7 @@ export function ArtistProfileScreen({
   const [isEditingBio, setIsEditingBio] = useState<boolean>(false);
 
   const [followersCount, setFollowersCount] = useState<number>(1502);
-  const [isFollowingSelf, setIsFollowingSelf] = useState<boolean>(false);
+  const [isFollowing, setIsFollowing] = useState<boolean>(false);
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState<boolean>(false);
@@ -93,20 +107,39 @@ export function ArtistProfileScreen({
   };
 
   const handleToggleFollow = (): void => {
-    setIsFollowingSelf((prev) => {
+    setIsFollowing((prev) => {
       const next = !prev;
       setFollowersCount((count) => (next ? count + 1 : count - 1));
       return next;
     });
   };
 
-  if (activeSubPage !== 'none') {
-    const subPageTitleMap: Record<Exclude<ArtistSubPage, 'none'>, string> = {
-      analytics: 'Analytics',
-      'new-artwork': 'Nova Arte',
-      'post-24': 'Post 24h'
-    };
+  if (activeSubPage === 'post-24') {
+    return (
+      <Post24Screen
+        isArtistOwner={isOwnerView}
+        isDarkTheme={isDarkTheme}
+        currentUserName={currentUserName}
+        post={activePost24}
+        onPublishPost={onPublishPost24}
+        onUpdatePost={onUpdatePost24}
+        onBack={() => setActiveSubPage('none')}
+      />
+    );
+  }
 
+  if (activeSubPage === 'analytics' && isOwnerView) {
+    return (
+      <ArtistAnalyticsScreen
+        artistName={artistName}
+        avatarUrl={avatarUrl}
+        isDarkTheme={isDarkTheme}
+        onBack={() => setActiveSubPage('none')}
+      />
+    );
+  }
+
+  if (activeSubPage === 'new-artwork') {
     return (
       <div className="flex-1 flex flex-col gap-4">
         <div className="flex items-center gap-3">
@@ -128,13 +161,10 @@ export function ArtistProfileScreen({
               <polyline points="15 18 9 12 15 6" />
             </svg>
           </button>
-          <h1 className="text-lg font-bold text-[#4273B8]">
-            {subPageTitleMap[activeSubPage]}
-          </h1>
+          <h1 className="text-lg font-bold text-[#4273B8]">Nova Arte</h1>
         </div>
         <p className="text-xs opacity-75">
-          Conteúdo da tela {subPageTitleMap[activeSubPage]} será implementado em
-          breve.
+          Conteúdo da tela Nova Arte será implementado em breve.
         </p>
       </div>
     );
@@ -196,62 +226,90 @@ export function ArtistProfileScreen({
           </span>
         )}
 
-        <button
-          type="button"
-          onClick={() => onSelectArtwork(item)}
-          aria-label={`Editar ${item.title ?? item.id}`}
-          className="absolute bottom-2 right-2 z-10 w-6 h-6 rounded-full bg-[#1A1A1A]/75 border border-[#467DD1] flex items-center justify-center text-[#467DD1] hover:bg-[#1A1A1A] cursor-pointer"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-3 h-3"
+        {isOwnerView && (
+          <button
+            type="button"
+            onClick={() => onSelectArtwork(item)}
+            aria-label={`Editar ${item.title ?? item.id}`}
+            className="absolute bottom-2 right-2 z-10 w-6 h-6 rounded-full bg-[#1A1A1A]/75 border border-[#467DD1] flex items-center justify-center text-[#467DD1] hover:bg-[#1A1A1A] cursor-pointer"
           >
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-3 h-3"
+            >
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+          </button>
+        )}
       </div>
     );
   };
 
   return (
     <div className="w-full flex flex-col gap-5 pb-4">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => setIsLogoutModalOpen(true)}
-          aria-label="Sair da conta"
-          className="px-3.5 py-1 rounded-full bg-[#2B4F82] hover:bg-[#23416B] text-[#E9E8FF] flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer"
-        >
-          <span>Sair da conta</span>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-3.5 h-3.5"
+      <div className="flex items-center justify-between">
+        {!isOwnerView && onBackFromVisitor ? (
+          <button
+            type="button"
+            onClick={onBackFromVisitor}
+            aria-label="Voltar"
+            className="w-9 h-9 rounded-full border border-[#467DD1] text-[#467DD1] flex items-center justify-center cursor-pointer"
           >
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4"
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+        ) : (
+          <span />
+        )}
+
+        {isOwnerView && (
+          <button
+            type="button"
+            onClick={() => setIsLogoutModalOpen(true)}
+            aria-label="Sair da conta"
+            className="px-3.5 py-1 rounded-full bg-[#2B4F82] hover:bg-[#23416B] text-[#E9E8FF] flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer"
+          >
+            <span>Sair da conta</span>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-3.5 h-3.5"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-[auto_1fr_auto] items-start gap-2.5">
         <div className="flex flex-col items-center gap-1">
           <button
             type="button"
+            disabled={!isOwnerView}
             onClick={() => setIsAvatarModalOpen(true)}
-            aria-label="Alterar foto do artista"
-            className="w-20 h-20 rounded-full border-2 border-[#1A1A1A] bg-[#A7E8BD] overflow-hidden flex items-center justify-center shrink-0 cursor-pointer shadow-sm"
+            aria-label="Foto do artista"
+            className="w-20 h-20 rounded-full border-2 border-[#1A1A1A] bg-[#A7E8BD] overflow-hidden flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-default shadow-sm"
           >
             {avatarUrl && (
               <img
@@ -278,7 +336,7 @@ export function ArtistProfileScreen({
         </div>
 
         <div className="flex flex-col items-center text-center pt-1 min-w-0">
-          {isEditingName ? (
+          {isOwnerView && isEditingName ? (
             <input
               ref={nameInputRef}
               type="text"
@@ -297,17 +355,18 @@ export function ArtistProfileScreen({
           ) : (
             <button
               type="button"
+              disabled={!isOwnerView}
               onClick={() => {
                 setDraftName(artistName);
                 setIsEditingName(true);
               }}
-              className="text-base font-bold text-[#4273B8] leading-tight hover:underline cursor-pointer truncate max-w-full"
+              className="text-base font-bold text-[#4273B8] leading-tight hover:underline disabled:no-underline cursor-pointer disabled:cursor-default truncate max-w-full"
             >
               {artistName}
             </button>
           )}
 
-          {isEditingBio ? (
+          {isOwnerView && isEditingBio ? (
             <textarea
               ref={bioInputRef}
               rows={2}
@@ -325,12 +384,12 @@ export function ArtistProfileScreen({
           ) : (
             <button
               type="button"
+              disabled={!isOwnerView}
               onClick={() => {
                 setDraftBio(bio);
                 setIsEditingBio(true);
               }}
-              aria-label="Clique para editar bio"
-              className="mt-1 text-[11px] leading-snug text-[#4273B8]/90 hover:text-[#467DD1] break-words cursor-pointer"
+              className="mt-1 text-[11px] leading-snug text-[#4273B8]/90 hover:text-[#467DD1] break-words cursor-pointer disabled:cursor-default"
             >
               {bio}
             </button>
@@ -345,57 +404,61 @@ export function ArtistProfileScreen({
               type="button"
               onClick={handleToggleFollow}
               className={`px-4 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
-                isFollowingSelf
+                isFollowing
                   ? 'bg-[#4273B8] border-[#4273B8] text-[#E9E8FF]'
                   : 'border-[#467DD1] text-[#4273B8] hover:bg-[#467DD1]/15'
               }`}
             >
-              {isFollowingSelf ? 'Seguindo' : 'Seguir'}
+              {isFollowing ? 'Seguindo' : 'Seguir'}
             </button>
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => setActiveSubPage('new-artwork')}
-            aria-label="Nova Arte"
-            className="flex flex-col items-center gap-1 group cursor-pointer"
-          >
-            <span className="w-9 h-9 rounded-full bg-[#4273B8] group-hover:bg-[#36619E] text-[#E9E8FF] flex items-center justify-center text-lg font-bold leading-none transition-transform active:scale-95 shadow-sm">
-              +
-            </span>
-            <span className="text-[10px] font-medium text-[#4273B8]">
-              Nova Arte
-            </span>
-          </button>
+        {isOwnerView ? (
+          <div className="flex flex-col items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setActiveSubPage('new-artwork')}
+              aria-label="Nova Arte"
+              className="flex flex-col items-center gap-1 group cursor-pointer"
+            >
+              <span className="w-9 h-9 rounded-full bg-[#4273B8] group-hover:bg-[#36619E] text-[#E9E8FF] flex items-center justify-center text-lg font-bold leading-none transition-transform active:scale-95 shadow-sm">
+                +
+              </span>
+              <span className="text-[10px] font-medium text-[#4273B8]">
+                Nova Arte
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveSubPage('analytics')}
-            aria-label="Analytics"
-            className="flex flex-col items-center gap-1 group cursor-pointer"
-          >
-            <span className="w-9 h-9 rounded-full border border-[#467DD1] text-[#467DD1] group-hover:bg-[#467DD1]/15 flex items-center justify-center transition-colors">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="w-4 h-4"
-              >
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                <path d="M12 7l3 3-4.5 4.5H7.5v-3L12 7z" />
-              </svg>
-            </span>
-            <span className="text-[10px] font-medium text-[#4273B8]">
-              Analytics
-            </span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setActiveSubPage('analytics')}
+              aria-label="Analytics"
+              className="flex flex-col items-center gap-1 group cursor-pointer"
+            >
+              <span className="w-9 h-9 rounded-full border border-[#467DD1] text-[#467DD1] group-hover:bg-[#467DD1]/15 flex items-center justify-center transition-colors">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-4 h-4"
+                >
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                  <path d="M12 7l3 3-4.5 4.5H7.5v-3L12 7z" />
+                </svg>
+              </span>
+              <span className="text-[10px] font-medium text-[#4273B8]">
+                Analytics
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="w-9" />
+        )}
       </div>
 
       <section className="space-y-2">
