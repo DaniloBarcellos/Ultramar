@@ -9,6 +9,7 @@ import {
 } from '../data/artist-profile-mock';
 import { Post24Screen, type Post24Data } from './Post24Screen';
 import { ArtistAnalyticsScreen } from './ArtistAnalyticsScreen';
+import { NewArtworkScreen } from './NewArtworkScreen';
 
 type ArtistSubPage = 'none' | 'analytics' | 'new-artwork' | 'post-24';
 
@@ -139,34 +140,13 @@ export function ArtistProfileScreen({
     );
   }
 
-  if (activeSubPage === 'new-artwork') {
+  if (activeSubPage === 'new-artwork' && isOwnerView) {
     return (
-      <div className="flex-1 flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveSubPage('none')}
-            aria-label="Voltar ao perfil do artista"
-            className="w-9 h-9 rounded-full border border-[#467DD1] text-[#467DD1] flex items-center justify-center cursor-pointer"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-4 h-4"
-            >
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-          </button>
-          <h1 className="text-lg font-bold text-[#4273B8]">Nova Arte</h1>
-        </div>
-        <p className="text-xs opacity-75">
-          Conteúdo da tela Nova Arte será implementado em breve.
-        </p>
-      </div>
+      <NewArtworkScreen
+        isDarkTheme={isDarkTheme}
+        onBack={() => setActiveSubPage('none')}
+        onSuccessPublish={() => setActiveSubPage('none')}
+      />
     );
   }
 

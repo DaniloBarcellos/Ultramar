@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { CancelSubscriptionModal } from '../components/CancelSubscriptionModal';
 import { ProAccountCheckoutModal } from '../components/ProAccountCheckoutModal';
 import { ToggleSwitch } from '../components/ToggleSwitch';
+import type { AccountRole } from './MainAppShell';
 
 interface SettingsScreenProps {
+  accountRole: AccountRole;
   isDarkTheme: boolean;
   onToggleDarkTheme: (enabled: boolean) => void;
   onConfirmSubscriptionCancel: () => void;
 }
 
 export function SettingsScreen({
+  accountRole,
   isDarkTheme,
   onToggleDarkTheme,
   onConfirmSubscriptionCancel
@@ -68,23 +71,24 @@ export function SettingsScreen({
         />
       </div>
 
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-base font-medium text-[#4273B8]">
-            Mudar tipo de conta
-          </h2>
-          <p className="text-xs opacity-75">
-            {isProAccount
-              ? 'Sua conta já está configurada como profissional.'
-              : 'Mude a sua conta para profissional.'}
-          </p>
+      {accountRole === 'common' && (
+        <div className="flex items-center justify-between gap-4 py-2">
+          <div>
+            <h2 className="text-base font-semibold text-[#4273B8]">
+              Mudar tipo de conta
+            </h2>
+            <p className="text-xs opacity-75">
+              Mude a sua conta para profissional.
+            </p>
+          </div>
+
+          <ToggleSwitch
+            checked={isProAccount}
+            onChange={handleProToggleChange}
+            ariaLabel="Mudar tipo de conta para profissional"
+          />
         </div>
-        <ToggleSwitch
-          checked={isProAccount}
-          onChange={handleProToggleChange}
-          ariaLabel="Mudar tipo de conta para profissional"
-        />
-      </div>
+      )}
 
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1 max-w-[240px]">

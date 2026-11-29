@@ -130,6 +130,7 @@ export function MainAppShell({
       case 'settings':
         return (
           <SettingsScreen
+            accountRole={accountRole}
             isDarkTheme={isDarkTheme}
             onToggleDarkTheme={onToggleDarkTheme}
             onConfirmSubscriptionCancel={onLogout}
