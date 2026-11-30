@@ -333,28 +333,7 @@ export function ArtistAnalyticsScreen({
             className={`w-full max-w-[300px] rounded-3xl border p-6 shadow-2xl flex flex-col items-center text-center gap-4 ${modalSurfaceClass}`}
           >
             <p className="text-sm font-semibold text-[#4273B8]">
-              {activeHelpMessage && (
-            <div
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center p-5"
-            >
-            <div
-                className={`w-full max-w-[300px] rounded-3xl border p-6 shadow-2xl flex flex-col items-center text-center gap-4 ${modalSurfaceClass}`}
-            >
-                <p className="text-sm font-semibold text-[#4273B8]">
-                {HELP_TEXTS[activeHelpMessage]}
-                </p>
-                <button
-                type="button"
-                onClick={() => setActiveHelpMessage(null)}
-                className="w-full py-2 px-4 rounded-xl bg-[#4273B8] text-[#E9E8FF] text-xs font-semibold cursor-pointer"
-                >
-                Fechar
-                </button>
-            </div>
-            </div>
-            )}
+              {HELP_TEXTS[activeHelpMessage]}
             </p>
             <button
               type="button"

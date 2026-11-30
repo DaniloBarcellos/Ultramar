@@ -1,4 +1,4 @@
-import { useState, type WheelEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
 import { ReportArtworkModal } from '../components/ReportArtworkModal';
 
@@ -38,16 +38,32 @@ export function ArtworkDetailScreen({
     string | null
   >(null);
 
-  const handleWheelZoom = (event: WheelEvent<HTMLDivElement>): void => {
-    if (!event.ctrlKey && !event.altKey && event.deltaY === 0) {
-      return;
-    }
+  const zoomAreaRef = useRef<HTMLDivElement | null>(null);
 
-    const delta = event.deltaY < 0 ? 0.2 : -0.2;
-    setZoomScale((prev) =>
-      Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number((prev + delta).toFixed(2))))
-    );
-  };
+  // Listener nativo: o onWheel do React é passivo e ignora preventDefault,
+  // então Ctrl + roda também daria zoom na página inteira.
+  useEffect(() => {
+    const zoomArea = zoomAreaRef.current;
+    if (!zoomArea) return;
+
+    const handleWheelZoom = (event: WheelEvent): void => {
+      if ((!event.ctrlKey && !event.altKey) || event.deltaY === 0) {
+        return;
+      }
+
+      event.preventDefault();
+      const delta = event.deltaY < 0 ? 0.2 : -0.2;
+      setZoomScale((prev) =>
+        Math.min(
+          MAX_ZOOM,
+          Math.max(MIN_ZOOM, Number((prev + delta).toFixed(2)))
+        )
+      );
+    };
+
+    zoomArea.addEventListener('wheel', handleWheelZoom, { passive: false });
+    return () => zoomArea.removeEventListener('wheel', handleWheelZoom);
+  }, []);
 
   const handleStepZoom = (delta: number): void => {
     setZoomScale((prev) =>
@@ -83,7 +99,7 @@ export function ArtworkDetailScreen({
 
       <div className="flex-1 overflow-y-auto custom-scrollbar">
         <div
-          onWheel={handleWheelZoom}
+          ref={zoomAreaRef}
           onDoubleClick={() => setZoomScale((prev) => (prev > 1 ? 1 : 2))}
           className="relative w-full h-full min-h-full overflow-hidden select-none shrink-0"
         >
