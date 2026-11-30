@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent } from 'react';
 
 interface AvatarUploadModalProps {
   isOpen: boolean;
@@ -8,24 +8,21 @@ interface AvatarUploadModalProps {
   onConfirmAvatar: (avatarUrl: string | null) => void;
 }
 
+// Monta o conteúdo só enquanto aberto, para a prévia sempre recomeçar da foto atual.
 export function AvatarUploadModal({
   isOpen,
+  ...contentProps
+}: AvatarUploadModalProps) {
+  return isOpen ? <AvatarUploadModalContent {...contentProps} /> : null;
+}
+
+function AvatarUploadModalContent({
   isDarkTheme,
   currentAvatarUrl,
   onClose,
   onConfirmAvatar
-}: AvatarUploadModalProps) {
+}: Omit<AvatarUploadModalProps, 'isOpen'>) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(currentAvatarUrl);
-
-  useEffect(() => {
-    if (isOpen) {
-      setPreviewUrl(currentAvatarUrl);
-    }
-  }, [isOpen, currentAvatarUrl]);
-
-  if (!isOpen) {
-    return null;
-  }
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const selectedFile = event.target.files?.[0];

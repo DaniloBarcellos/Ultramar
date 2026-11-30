@@ -54,15 +54,10 @@ export function NewArtworkScreen({
     if (!selectedList || selectedList.length === 0) return;
 
     const remainingSlots = MAX_ARTWORK_FILES - files.length;
-    if (remainingSlots <= 0) {
-      event.target.value = '';
-      return;
-    }
-
-    const candidateFiles = Array.from(selectedList).slice(0, remainingSlots);
-    const hasInvalidFile = candidateFiles.some(
+    const incomingFiles = Array.from(selectedList);
+    const hasInvalidFile = incomingFiles.some(
       (file) =>
-        !ALLOWED_ARTWORK_MIME_TYPES.includes(file.type) &&
+        !ALLOWED_ARTWORK_MIME_TYPES.includes(file.type) ||
         !ALLOWED_ARTWORK_EXTENSIONS_REGEX.test(file.name)
     );
 
@@ -72,6 +67,19 @@ export function NewArtworkScreen({
       );
       event.target.value = '';
       return;
+    }
+
+    const candidateFiles = incomingFiles.slice(0, remainingSlots);
+    const discardedCount = incomingFiles.length - candidateFiles.length;
+
+    if (discardedCount > 0) {
+      setFileErrorMessage(
+        `O limite é de ${MAX_ARTWORK_FILES} arquivos por coleção. ${
+          discardedCount === 1
+            ? '1 arquivo não foi adicionado.'
+            : `${discardedCount} arquivos não foram adicionados.`
+        }`
+      );
     }
 
     const mappedFiles: UploadedArtworkFile[] = candidateFiles.map(
@@ -438,7 +446,7 @@ export function NewArtworkScreen({
             className={`w-full max-w-[300px] rounded-3xl border p-6 shadow-2xl flex flex-col items-center text-center gap-4 ${modalSurfaceClass}`}
           >
             <h2 className="text-base font-bold text-[#E53935]">
-              Arquivo não permitido
+              Não foi possível adicionar
             </h2>
             <p className="text-xs leading-relaxed opacity-85">
               {fileErrorMessage}

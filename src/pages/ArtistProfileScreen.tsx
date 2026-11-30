@@ -169,11 +169,8 @@ export function ArtistProfileScreen({
   };
 
   const handleToggleFollow = (): void => {
-    setIsFollowing((prev) => {
-      const next = !prev;
-      setFollowersCount((count) => (next ? count + 1 : count - 1));
-      return next;
-    });
+    setIsFollowing(!isFollowing);
+    setFollowersCount((count) => (isFollowing ? count - 1 : count + 1));
   };
 
   if (activeSubPage === 'post-24') {

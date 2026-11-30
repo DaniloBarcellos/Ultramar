@@ -86,7 +86,7 @@ export function SettingsScreen({
     <div className="flex-1 flex flex-col gap-7 pt-2">
       <div className="flex items-center justify-between gap-4">
         <span className="text-base font-medium text-[#4273B8]">
-          Fundo escuro
+          Modo escuro
         </span>
         <ToggleSwitch
           checked={isDarkTheme}
