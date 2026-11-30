@@ -32,7 +32,20 @@ export const FEATURED_DISCOVER_CARD: ArtworkCardItem = {
 
 const SECTION_TITLES: readonly string[] = [
   'Continue vendo...',
-  ...Array.from({ length: 14 }, (_, index) => `Título${index + 2}`)
+  'Sua nova aventura',
+  'Aprenda algo novo',
+  'Em alta',
+  'Para rir',
+  'Para ler de boa',
+  'Suspense',
+  'Arte abstrata',
+  'Espiritualidade',
+  'Para crianças',
+  'Natureza e animais',
+  'Para se inspirar',
+  'Você amou ver',
+  'Encontrou?',
+  'Fotos para admirar'
 ];
 
 export const DISCOVER_SECTIONS: readonly DiscoverSection[] = SECTION_TITLES.map(

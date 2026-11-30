@@ -1,4 +1,4 @@
-import logoImage from '../assets/logo.jpg';
+import logoImage from '../assets/logoUltramar.png';
 import { DescriptionCarousel } from '../components/DescriptionCarousel';
 import { ONBOARDING_SLIDES } from '../data/onboarding-slides';
 

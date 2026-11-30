@@ -44,9 +44,27 @@ export function NewArtworkHelpScreen({
           Diretrizes para publicação
         </p>
         <p className="opacity-85">
-          Insira aqui o texto extenso de ajuda e instruções detalhadas sobre o
-          envio de coleções, resolução recomendada, direitos autorais e
-          classificação de conteúdo.
+          Arte única é ideal para imagens bem trabalhadas e que incentivem o leitor
+          a caminhor por elas. Recomendação: escolha essa opção para fotografias, pinturas ou
+          ilustrações bem detalhadas e desenhos interativos (do tipo "encontre o personagem X").
+        </p>
+
+        <p className="opacity-85">
+            As coleções são ideais para artes que possuem relacionamento entre si: quadrinhos,
+            charges, exposição de arte, tutorias, fotografias relacionadas e outros.
+        </p>
+
+        <p className="opacity-85">
+            Busque sempre organizar bem as suas tags (por exemplo: "As Aventuras de João", "Na Trilha da Floresta", 
+            "Coleção Abstrata de Inverno"). Assim, seus leitores podem te acompanhar com mais facilidade.
+
+            Além disso, converse com seus leitores pelo Post 24h e estabeleça uma frequência de publicação razoável para você e seus
+            seguidores.
+        </p>
+
+        <p className="opacity-85">
+            Se sua arte possível conteúdo sensível, marque-a com conteúdo sensível; você pode ser penalizado se não seguir
+            essa regra.
         </p>
       </div>
     </div>
