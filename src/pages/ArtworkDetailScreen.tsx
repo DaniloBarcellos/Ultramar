@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
 import { ReportArtworkModal } from '../components/ReportArtworkModal';
+import {
+  fetchMyArtworkState,
+  isDemoArtwork,
+  rateArtwork,
+  reportArtwork,
+  setFavorite,
+  type ReportReason
+} from '../services/artworks';
 
 interface ArtworkDetailScreenProps {
   artwork: ArtworkCardItem;
+  // null = visitante, que só navega.
+  userId: string | null;
   isDarkTheme: boolean;
   onBack: () => void;
   onOpenOwnerProfile: () => void;
@@ -11,32 +21,65 @@ interface ArtworkDetailScreenProps {
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 3;
-const PLACEHOLDER_DESCRIPTION =
-  'Descrição de até 500 caracteres sobre esta arte.';
 
 export function ArtworkDetailScreen({
   artwork,
+  userId,
   isDarkTheme,
   onBack,
   onOpenOwnerProfile
 }: ArtworkDetailScreenProps) {
-  const safeArtwork: ArtworkCardItem =
-    typeof artwork === 'string'
-      ? { id: artwork, colorHex: '#264653', title: 'Título' }
-      : {
-          id: artwork?.id ?? 'artwork-default',
-          colorHex: artwork?.colorHex ?? '#264653',
-          title: artwork?.title ?? 'Título',
-          rating: artwork?.rating
-        };
-
+  const images =
+    artwork.fullImageUrls && artwork.fullImageUrls.length > 0
+      ? artwork.fullImageUrls
+      : artwork.imageUrl
+        ? [artwork.imageUrl]
+        : [];
+  const [imageIndex, setImageIndex] = useState<number>(0);
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [rating, setRating] = useState<number>(0);
   const [isFavorited, setIsFavorited] = useState<boolean>(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
-  const [selectedReportReason, setSelectedReportReason] = useState<
-    string | null
-  >(null);
+  const [isReported, setIsReported] = useState<boolean>(false);
+  const [isReady, setIsReady] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!userId) return;
+    let isStale = false;
+    fetchMyArtworkState(userId, artwork.id)
+      .then((state) => {
+        if (isStale) return;
+        setRating(state.stars);
+        setIsFavorited(state.isFavorited);
+        setIsReady(true);
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        if (!isStale) setErrorMessage('Não foi possível carregar sua avaliação.');
+      });
+    return () => {
+      isStale = true;
+    };
+  }, [userId, artwork.id]);
+
+  // Mostra a mudança só depois que o banco confirmou.
+  const save = async (
+    action: (currentUserId: string) => Promise<void>
+  ): Promise<void> => {
+    if (!userId || isSaving) return;
+    setIsSaving(true);
+    try {
+      await action(userId);
+      setErrorMessage(null);
+    } catch (error) {
+      console.error(error);
+      setErrorMessage('Não foi possível salvar. Tente de novo.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const zoomAreaRef = useRef<HTMLDivElement | null>(null);
 
@@ -71,9 +114,26 @@ export function ArtworkDetailScreen({
     );
   };
 
-  const handleSelectReportReason = (reason: string): void => {
-    setSelectedReportReason(reason);
+  const handleRate = (stars: number): void => {
+    void save(async (id) => {
+      await rateArtwork(id, artwork.id, stars);
+      setRating(stars);
+    });
+  };
+
+  const handleToggleFavorite = (): void => {
+    void save(async (id) => {
+      await setFavorite(id, artwork.id, !isFavorited);
+      setIsFavorited(!isFavorited);
+    });
+  };
+
+  const handleSelectReportReason = (reason: ReportReason): void => {
     setIsReportModalOpen(false);
+    void save(async (id) => {
+      await reportArtwork(id, artwork.id, reason);
+      setIsReported(true);
+    });
   };
 
   return (
@@ -105,16 +165,36 @@ export function ArtworkDetailScreen({
         >
           <div
             style={{
-              backgroundColor: safeArtwork.colorHex,
+              backgroundColor: artwork.colorHex,
               transform: `scale(${zoomScale})`
             }}
             className="w-full h-full transition-transform duration-150 origin-center flex items-center justify-center"
           >
-            <div
-              className="w-28 h-28 rounded-full border border-white/20 pointer-events-none"
-              aria-hidden="true"
-            />
+            {images.length > 0 ? (
+              <img
+                src={images[imageIndex]}
+                alt={artwork.title}
+                draggable={false}
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <div
+                className="w-28 h-28 rounded-full border border-white/20 pointer-events-none"
+                aria-hidden="true"
+              />
+            )}
           </div>
+
+          {images.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setImageIndex((imageIndex + 1) % images.length)}
+              aria-label="Próxima imagem"
+              className="absolute bottom-4 left-4 z-20 bg-[#1A1A1A]/75 border border-[#E9E8FF]/20 rounded-full px-3 py-1 text-[11px] text-[#E9E8FF] cursor-pointer"
+            >
+              {imageIndex + 1}/{images.length} ›
+            </button>
+          )}
 
           <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 bg-[#1A1A1A]/75 border border-[#E9E8FF]/20 rounded-full px-2.5 py-1 text-[11px] text-[#E9E8FF]">
             <button
@@ -149,11 +229,8 @@ export function ArtworkDetailScreen({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold text-[#4273B8] leading-tight">
-                {safeArtwork.title ?? 'Título'}
+                {artwork.title}
               </h1>
-              <p className="text-sm font-medium text-[#4273B8]/90 mt-0.5">
-                Subtítulo
-              </p>
             </div>
 
             <button
@@ -161,7 +238,7 @@ export function ArtworkDetailScreen({
               onClick={onOpenOwnerProfile}
               className="text-xs font-medium text-[#4273B8] hover:text-[#467DD1] underline-offset-2 hover:underline pt-1 shrink-0 cursor-pointer"
             >
-              Nome owner
+              {artwork.ownerName}
             </button>
           </div>
 
@@ -173,11 +250,25 @@ export function ArtworkDetailScreen({
                   : 'bg-[#FFFFFF] border-[#1A1A1A]/15'
               }`}
             >
-              {PLACEHOLDER_DESCRIPTION}
+              {artwork.description || 'Sem descrição.'}
             </p>
           </div>
 
+          {errorMessage && (
+            <p role="alert" className="text-xs text-center text-[#EF4444]">
+              {errorMessage}
+            </p>
+          )}
+
+          {!userId && (
+            <p className="text-xs text-center text-[#4273B8]">
+              Entre com o Google, na aba de perfil, para avaliar e favoritar.
+            </p>
+          )}
+
+          {userId && (
           <div className="flex items-center justify-center gap-4 pt-1">
+            {artwork.ownerId !== userId && (
             <div
               role="radiogroup"
               aria-label="Avaliação de 1 a 5 estrelas"
@@ -190,7 +281,8 @@ export function ArtworkDetailScreen({
                   <button
                     key={starValue}
                     type="button"
-                    onClick={() => setRating(starValue)}
+                    disabled={!isReady || isSaving}
+                    onClick={() => handleRate(starValue)}
                     aria-label={`${starValue} estrela${starValue > 1 ? 's' : ''}`}
                     aria-pressed={isFilled}
                     className="p-0.5 transition-transform active:scale-90 cursor-pointer"
@@ -210,10 +302,12 @@ export function ArtworkDetailScreen({
                 );
               })}
             </div>
+            )}
 
             <button
               type="button"
-              onClick={() => setIsFavorited((prev) => !prev)}
+              disabled={!isReady || isSaving}
+              onClick={handleToggleFavorite}
               aria-label="Favoritar arte"
               aria-pressed={isFavorited}
               className="w-10 h-10 rounded-xl border border-[#467DD1] flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
@@ -232,6 +326,9 @@ export function ArtworkDetailScreen({
             </button>
           </div>
 
+          )}
+
+          {userId && artwork.ownerId !== userId && !isDemoArtwork(artwork.id) && (
           <div className="flex flex-col items-center gap-2 pt-1">
             <button
               type="button"
@@ -241,12 +338,13 @@ export function ArtworkDetailScreen({
               denunciar
             </button>
 
-            {selectedReportReason && (
+            {isReported && (
               <p className="text-xs font-medium text-[#EF4444] text-center">
-                {selectedReportReason}
+                Denúncia enviada
               </p>
             )}
           </div>
+          )}
         </div>
       </div>
 

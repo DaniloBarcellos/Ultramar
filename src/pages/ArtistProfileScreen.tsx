@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
-import {
-  ARTIST_COLLECTIONS,
-  ARTIST_RECENT_WORKS,
-  ARTIST_TOP_RATED
-} from '../data/artist-profile-mock';
 import { Post24Screen, type Post24Data } from './Post24Screen';
 import { ArtistAnalyticsScreen } from './ArtistAnalyticsScreen';
 import { NewArtworkScreen } from './NewArtworkScreen';
+import {
+  fetchArtist,
+  fetchArtistArtworks,
+  fetchIsFollowing,
+  setFollow
+} from '../services/artworks';
 import { updateUserProfile, type DbUserAccount } from '../services/api';
 
 type ArtistSubPage = 'none' | 'analytics' | 'new-artwork' | 'post-24';
 
 interface ArtistProfileScreenProps {
+  artistId: string;
+  // null = visitante, que só navega.
+  userId: string | null;
   // Só vem preenchido quando é o perfil da própria pessoa logada.
   account?: DbUserAccount;
   onUserUpdated?: (updatedUser: DbUserAccount) => void;
@@ -33,6 +37,8 @@ const MAX_BIO_LENGTH = 100;
 const MEDAL_COLORS: readonly string[] = ['#F59E0B', '#9CA3AF', '#B45309'];
 
 export function ArtistProfileScreen({
+  artistId,
+  userId,
   account,
   onUserUpdated,
   isDarkTheme,
@@ -45,9 +51,7 @@ export function ArtistProfileScreen({
   onBackFromVisitor,
   onSelectArtwork
 }: ArtistProfileScreenProps) {
-  const [artistName, setArtistName] = useState<string>(
-    account?.name ?? 'João Ferreira'
-  );
+  const [artistName, setArtistName] = useState<string>(account?.name ?? '');
   const [draftName, setDraftName] = useState<string>(artistName);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isEditingName, setIsEditingName] = useState<boolean>(false);
@@ -57,13 +61,14 @@ export function ArtistProfileScreen({
   const [isEditingBio, setIsEditingBio] = useState<boolean>(false);
 
   const [followersCount, setFollowersCount] = useState<number>(
-    account?.followers_count ?? 1502
+    account?.followers_count ?? 0
   );
   const [isFollowing, setIsFollowing] = useState<boolean>(false);
+  const [isFollowReady, setIsFollowReady] = useState<boolean>(false);
+  const [publishCount, setPublishCount] = useState<number>(0);
+  const [artworks, setArtworks] = useState<ArtworkCardItem[]>([]);
 
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
-  const [isCollectionsFilterOpen, setIsCollectionsFilterOpen] =
-    useState<boolean>(false);
   const [isRecentFilterOpen, setIsRecentFilterOpen] = useState<boolean>(false);
   const [activeSubPage, setActiveSubPage] = useState<ArtistSubPage>('none');
 
@@ -83,6 +88,50 @@ export function ArtistProfileScreen({
       bioInputRef.current?.select();
     }
   }, [isEditingBio]);
+
+  useEffect(() => {
+    let isStale = false;
+    const fail = (error: unknown): void => {
+      console.error(error);
+      if (!isStale) setSaveError('Não foi possível carregar o perfil.');
+    };
+
+    fetchArtistArtworks(artistId)
+      .then((items) => {
+        if (!isStale) setArtworks(items);
+      })
+      .catch(fail);
+
+    if (!isOwnerView) {
+      fetchArtist(artistId)
+        .then((artist) => {
+          if (isStale) return;
+          setArtistName(artist.name);
+          setBio(artist.bio);
+          setFollowersCount(artist.followers_count);
+        })
+        .catch(fail);
+
+      if (userId) {
+        fetchIsFollowing(userId, artistId)
+          .then((following) => {
+            if (isStale) return;
+            setIsFollowing(following);
+            setIsFollowReady(true);
+          })
+          .catch(fail);
+      }
+    }
+
+    return () => {
+      isStale = true;
+    };
+  }, [artistId, isOwnerView, userId, publishCount]);
+
+  const topRated = artworks
+    .filter((item) => item.rating !== undefined)
+    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+    .slice(0, 3);
 
   const saveProfile = async (
     changes: { name?: string; bio?: string },
@@ -131,9 +180,20 @@ export function ArtistProfileScreen({
     setIsEditingBio(false);
   };
 
-  const handleToggleFollow = (): void => {
-    setIsFollowing(!isFollowing);
-    setFollowersCount((count) => (isFollowing ? count - 1 : count + 1));
+  const handleToggleFollow = async (): Promise<void> => {
+    if (!userId || !isFollowReady) return;
+    setIsFollowReady(false);
+    try {
+      await setFollow(userId, artistId, !isFollowing);
+      setIsFollowing(!isFollowing);
+      setFollowersCount((count) => (isFollowing ? count - 1 : count + 1));
+      setSaveError(null);
+    } catch (error) {
+      console.error(error);
+      setSaveError('Não foi possível salvar. Tente de novo.');
+    } finally {
+      setIsFollowReady(true);
+    }
   };
 
   if (activeSubPage === 'post-24') {
@@ -161,12 +221,16 @@ export function ArtistProfileScreen({
     );
   }
 
-  if (activeSubPage === 'new-artwork' && isOwnerView) {
+  if (activeSubPage === 'new-artwork' && isOwnerView && userId) {
     return (
       <NewArtworkScreen
         isDarkTheme={isDarkTheme}
         onBack={() => setActiveSubPage('none')}
-        onSuccessPublish={() => setActiveSubPage('none')}
+        userId={userId}
+        onSuccessPublish={() => {
+          setPublishCount((count) => count + 1);
+          setActiveSubPage('none');
+        }}
       />
     );
   }
@@ -181,7 +245,7 @@ export function ArtistProfileScreen({
         ? Number.isInteger(item.rating)
           ? String(item.rating)
           : item.rating.toFixed(1)
-        : '4.5';
+        : '–';
 
     return (
       <div
@@ -193,10 +257,17 @@ export function ArtistProfileScreen({
             : 'w-full h-[126px]'
         } rounded-xl border border-[#E9E8FF]/20 overflow-hidden shadow-sm`}
       >
+        {item.imageUrl && (
+          <img
+            src={item.imageUrl}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        )}
         <button
           type="button"
           onClick={() => onSelectArtwork(item)}
-          aria-label={item.title ?? item.id}
+          aria-label={item.title}
           className="absolute inset-0 w-full h-full cursor-pointer"
         />
 
@@ -227,27 +298,6 @@ export function ArtistProfileScreen({
           </span>
         )}
 
-        {isOwnerView && (
-          <button
-            type="button"
-            onClick={() => onSelectArtwork(item)}
-            aria-label={`Editar ${item.title ?? item.id}`}
-            className="absolute bottom-2 right-2 z-10 w-6 h-6 rounded-full bg-[#1A1A1A]/75 border border-[#467DD1] flex items-center justify-center text-[#467DD1] hover:bg-[#1A1A1A] cursor-pointer"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-3 h-3"
-            >
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-          </button>
-        )}
       </div>
     );
   };
@@ -399,10 +449,11 @@ export function ArtistProfileScreen({
               {followersCount}
             </span>
 
-            {!isOwnerView && (
+            {!isOwnerView && userId && (
               <button
                 type="button"
-                onClick={handleToggleFollow}
+                disabled={!isFollowReady}
+                onClick={() => void handleToggleFollow()}
                 className={`px-4 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
                   isFollowing
                     ? 'bg-[#4273B8] border-[#4273B8] text-[#E9E8FF]'
@@ -462,54 +513,16 @@ export function ArtistProfileScreen({
         )}
       </div>
 
-      <section className="space-y-2">
-        <div className="relative flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#4273B8]">Coleções</h2>
-
-          <button
-            type="button"
-            onClick={() => setIsCollectionsFilterOpen((prev) => !prev)}
-            aria-label="Filtrar Coleções"
-            aria-expanded={isCollectionsFilterOpen}
-            className="p-1.5 rounded-full border border-[#E9E8FF]/25 hover:border-[#467DD1] text-[#467DD1] flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-3.5 h-3.5"
-            >
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </svg>
-          </button>
-
-          {isCollectionsFilterOpen && (
-            <div
-              className={`absolute right-0 top-8 z-30 w-44 rounded-2xl border p-3 shadow-xl text-xs ${
-                isDarkTheme
-                  ? 'bg-[#242426] border-[#E9E8FF]/20 text-[#E9E8FF]/70'
-                  : 'bg-[#FFFFFF] border-[#1A1A1A]/20 text-[#1A1A1A]/70'
-              }`}
-            >
-              Nenhuma classificação disponível ainda.
-            </div>
-          )}
-        </div>
-
-        <div className="-mr-5 pr-5 flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
-          {ARTIST_COLLECTIONS.map((item) => renderArtistCard(item))}
-        </div>
-      </section>
+      {artworks.length === 0 && (
+        <p className="text-xs text-[#4273B8]">Nenhuma arte publicada ainda.</p>
+      )}
 
       <section className="space-y-2">
         <h2 className="text-sm font-bold text-[#4273B8]">
           Mais bem avaliados
         </h2>
         <div className="grid grid-cols-3 gap-2">
-          {ARTIST_TOP_RATED.map((item, index) =>
+          {topRated.map((item, index) =>
             renderArtistCard(item, MEDAL_COLORS[index], false)
           )}
         </div>
@@ -553,7 +566,7 @@ export function ArtistProfileScreen({
         </div>
 
         <div className="-mr-5 pr-5 flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
-          {ARTIST_RECENT_WORKS.map((item) => renderArtistCard(item))}
+          {artworks.map((item) => renderArtistCard(item))}
         </div>
       </section>
 

@@ -29,8 +29,7 @@ export function MainAppShell({
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
   const [selectedArtwork, setSelectedArtwork] =
     useState<ArtworkCardItem | null>(null);
-  const [isViewingArtistOwner, setIsViewingArtistOwner] =
-    useState<boolean>(false);
+  const [viewedArtistId, setViewedArtistId] = useState<string | null>(null);
   const [activePost24, setActivePost24] = useState<Post24Data | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
@@ -52,28 +51,32 @@ export function MainAppShell({
     return (
       <ArtworkDetailScreen
         artwork={selectedArtwork}
+        userId={currentUser?.user_id ?? null}
         isDarkTheme={isDarkTheme}
         onBack={() => setSelectedArtwork(null)}
         onOpenOwnerProfile={() => {
+          setViewedArtistId(selectedArtwork.ownerId);
           setSelectedArtwork(null);
-          setIsViewingArtistOwner(true);
         }}
       />
     );
   }
 
   const renderTabContent = () => {
-    if (isViewingArtistOwner) {
+    if (viewedArtistId && viewedArtistId !== currentUser?.user_id) {
       return (
         <ArtistProfileScreen
+          key={viewedArtistId}
+          artistId={viewedArtistId}
+          userId={currentUser?.user_id ?? null}
           isDarkTheme={isDarkTheme}
           isOwnerView={false}
           currentUserName={currentUserName}
-          activePost24={activePost24}
+          activePost24={null}
           onPublishPost24={handlePublishPost24}
           onUpdatePost24={setActivePost24}
           onLogout={onLogout}
-          onBackFromVisitor={() => setIsViewingArtistOwner(false)}
+          onBackFromVisitor={() => setViewedArtistId(null)}
           onSelectArtwork={setSelectedArtwork}
         />
       );
@@ -103,6 +106,7 @@ export function MainAppShell({
           <DiscoverScreen
             scrollContainerRef={mainScrollRef}
             onSelectArtwork={setSelectedArtwork}
+            onSelectArtist={setViewedArtistId}
           />
         );
 
@@ -133,6 +137,8 @@ export function MainAppShell({
 
         return currentUser.account_type === 2 ? (
           <ArtistProfileScreen
+            artistId={currentUser.user_id}
+            userId={currentUser.user_id}
             account={currentUser}
             onUserUpdated={onUserUpdated}
             isDarkTheme={isDarkTheme}
@@ -179,7 +185,7 @@ export function MainAppShell({
         activeTab={activeTab}
         isDarkTheme={isDarkTheme}
         onSelectTab={(tab) => {
-          setIsViewingArtistOwner(false);
+          setViewedArtistId(null);
           setActiveTab(tab);
         }}
       />

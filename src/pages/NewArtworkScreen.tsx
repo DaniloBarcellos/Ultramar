@@ -11,23 +11,27 @@ import {
   MAX_SELECTED_CATEGORIES
 } from '../data/new-artwork-options';
 import { NewArtworkHelpScreen } from './NewArtworkHelpScreen';
+import { publishArtwork } from '../services/publish';
 
 interface NewArtworkScreenProps {
   isDarkTheme: boolean;
   onBack: () => void;
-  onSuccessPublish?: () => void;
+  onSuccessPublish: () => void;
+  userId: string;
 }
 
 interface UploadedArtworkFile {
   id: string;
   name: string;
+  file: File;
   previewUrl: string;
 }
 
 export function NewArtworkScreen({
   isDarkTheme,
   onBack,
-  onSuccessPublish
+  onSuccessPublish,
+  userId
 }: NewArtworkScreenProps) {
   const [files, setFiles] = useState<UploadedArtworkFile[]>([]);
   const [fileErrorMessage, setFileErrorMessage] = useState<string | null>(null);
@@ -46,6 +50,10 @@ export function NewArtworkScreen({
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [isConfirmSubmitOpen, setIsConfirmSubmitOpen] =
     useState<boolean>(false);
+
+  // null = não está enviando; número = imagens já enviadas.
+  const [sentCount, setSentCount] = useState<number | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -86,6 +94,7 @@ export function NewArtworkScreen({
       (file, index) => ({
         id: `${Date.now()}-${index}-${file.name}`,
         name: file.name,
+        file,
         previewUrl: URL.createObjectURL(file)
       })
     );
@@ -127,12 +136,30 @@ export function NewArtworkScreen({
     });
   };
 
-  const handleConfirmPublish = (): void => {
+  const handleConfirmPublish = async (): Promise<void> => {
     setIsConfirmSubmitOpen(false);
-    if (onSuccessPublish) {
+    if (sentCount !== null) return;
+    setSentCount(0);
+    setPublishError(null);
+    try {
+      await publishArtwork(
+        userId,
+        {
+          title: title.trim(),
+          description: description.trim(),
+          isSensitive: hasSensitiveContent,
+          tag: selectedTag,
+          categories: selectedCategories,
+          files: files.map((item) => item.file)
+        },
+        setSentCount
+      );
+      files.forEach((item) => URL.revokeObjectURL(item.previewUrl));
       onSuccessPublish();
-    } else {
-      onBack();
+    } catch (error) {
+      console.error(error);
+      setPublishError('Não foi possível publicar. Nada foi perdido: tente de novo.');
+      setSentCount(null);
     }
   };
 
@@ -154,6 +181,17 @@ export function NewArtworkScreen({
     : 'bg-[#FFFFFF] text-[#1A1A1A] border-[#1A1A1A]/15';
 
   const canSubmit = files.length > 0 && title.trim().length > 0;
+
+  if (sentCount !== null) {
+    return (
+      <div
+        role="status"
+        className="flex-1 flex items-center justify-center text-sm text-[#4273B8]"
+      >
+        Enviando {sentCount}/{files.length}...
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex-1 flex flex-col gap-4 pb-6">
@@ -415,6 +453,12 @@ export function NewArtworkScreen({
         </div>
       </div>
 
+      {publishError && (
+        <p role="alert" className="text-xs text-center text-[#EF4444]">
+          {publishError}
+        </p>
+      )}
+
       <div className="pt-2 flex justify-center">
         <button
           type="button"
@@ -488,7 +532,7 @@ export function NewArtworkScreen({
               </button>
               <button
                 type="button"
-                onClick={handleConfirmPublish}
+                onClick={() => void handleConfirmPublish()}
                 className="flex-1 py-2.5 px-4 rounded-xl bg-[#4273B8] text-[#E9E8FF] text-xs font-semibold cursor-pointer"
               >
                 Confirmar

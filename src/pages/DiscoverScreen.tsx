@@ -1,29 +1,76 @@
-import { useState, type RefObject } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type RefObject } from 'react';
 import { ArtworkCard, type ArtworkCardItem } from '../components/ArtworkCard';
 import { ArtworkCarouselRow } from '../components/ArtworkCarouselRow';
+import { buildDiscoverSections } from '../data/discover-sections';
 import {
-  DISCOVER_SECTIONS,
-  FEATURED_DISCOVER_CARD,
-  FILTER_OPTIONS
-} from '../data/discover-sections';
+  fetchPublishedArtworks,
+  searchArtists,
+  type ArtistSummary,
+  type DiscoverArtwork
+} from '../services/artworks';
 
 interface DiscoverScreenProps {
   scrollContainerRef: RefObject<HTMLElement | null>;
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
+  onSelectArtist: (artistId: string) => void;
 }
 
 export function DiscoverScreen({
   scrollContainerRef,
-  onSelectArtwork
+  onSelectArtwork,
+  onSelectArtist
 }: DiscoverScreenProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedFilter, setSelectedFilter] = useState<string>('limpar');
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
 
+  // null = ainda carregando / busca não feita.
+  const [artworks, setArtworks] = useState<DiscoverArtwork[] | null>(null);
+  const [artists, setArtists] = useState<ArtistSummary[] | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isStale = false;
+    fetchPublishedArtworks()
+      .then((items) => {
+        if (!isStale) setArtworks(items);
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        if (!isStale) setErrorMessage('Não foi possível carregar as artes.');
+      });
+    return () => {
+      isStale = true;
+    };
+  }, []);
+
+  const sections = useMemo(
+    () => buildDiscoverSections(artworks ?? []),
+    [artworks]
+  );
+  const filterOptions = ['limpar', ...sections.map((section) => section.title)];
   const visibleSections =
     selectedFilter === 'limpar'
-      ? DISCOVER_SECTIONS
-      : DISCOVER_SECTIONS.filter((section) => section.title === selectedFilter);
+      ? sections
+      : sections.filter((section) => section.title === selectedFilter);
+  const featured = sections[0]?.cards[0];
+
+  const handleSearch = async (
+    event: FormEvent<HTMLFormElement>
+  ): Promise<void> => {
+    event.preventDefault();
+    if (!searchQuery.trim()) {
+      setArtists(null);
+      return;
+    }
+    try {
+      setArtists(await searchArtists(searchQuery));
+      setErrorMessage(null);
+    } catch (error) {
+      console.error(error);
+      setErrorMessage('Não foi possível buscar.');
+    }
+  };
 
   const handleSelectFilter = (option: string): void => {
     setSelectedFilter(option);
@@ -39,18 +86,21 @@ export function DiscoverScreen({
 
   return (
     <div className="w-full flex flex-col gap-4 pb-4">
-      <div className="flex items-center gap-2">
+      <form
+        onSubmit={(event) => void handleSearch(event)}
+        className="flex items-center gap-2"
+      >
         <input
           type="text"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Buscar usuário..."
-          aria-label="Buscar usuário"
+          placeholder="Buscar artista..."
+          aria-label="Buscar artista"
           className="flex-1 h-10 px-4 rounded-full bg-[#242426] border border-[#E9E8FF]/15 text-sm text-[#E9E8FF] placeholder-[#E9E8FF]/40 focus:outline-none focus:border-[#467DD1]"
         />
 
         <button
-          type="button"
+          type="submit"
           aria-label="Pesquisar"
           className="w-11 h-10 rounded-full border border-[#E9E8FF]/20 hover:border-[#467DD1] flex items-center justify-center text-[#467DD1] transition-colors cursor-pointer shrink-0"
         >
@@ -67,17 +117,52 @@ export function DiscoverScreen({
             <line x1="20" y1="20" x2="16.2" y2="16.2" />
           </svg>
         </button>
-      </div>
+      </form>
 
-      <ArtworkCard
-        item={FEATURED_DISCOVER_CARD}
-        variant="featured"
-        onSelect={onSelectArtwork}
-      />
+      {errorMessage && (
+        <p role="alert" className="text-xs text-[#EF4444]">
+          {errorMessage}
+        </p>
+      )}
+
+      {artists && (
+        <div className="flex flex-col gap-1">
+          {artists.length === 0 && (
+            <p className="text-xs text-[#4273B8]">Nenhum artista encontrado.</p>
+          )}
+          {artists.map((artist) => (
+            <button
+              key={artist.id}
+              type="button"
+              onClick={() => onSelectArtist(artist.id)}
+              className="text-left px-4 py-2 rounded-xl border border-[#467DD1]/40 text-sm text-[#4273B8] cursor-pointer"
+            >
+              {artist.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!artworks && !errorMessage && (
+        <p role="status" className="text-xs text-[#4273B8]">
+          Carregando...
+        </p>
+      )}
+      {artworks?.length === 0 && (
+        <p className="text-xs text-[#4273B8]">Nenhuma arte publicada ainda.</p>
+      )}
+
+      {featured && (
+        <ArtworkCard
+          item={featured}
+          variant="featured"
+          onSelect={onSelectArtwork}
+        />
+      )}
 
       <div className="relative flex items-center justify-between pt-1">
         <h1 className="text-base font-bold text-[#4273B8]">
-          {selectedFilter === 'limpar' ? 'Título' : selectedFilter}
+          {selectedFilter === 'limpar' ? 'Descobrir' : selectedFilter}
         </h1>
 
         <button
@@ -105,7 +190,7 @@ export function DiscoverScreen({
             role="listbox"
             className="absolute right-0 top-10 z-30 w-48 max-h-60 overflow-y-auto custom-scrollbar rounded-2xl bg-[#242426] border border-[#E9E8FF]/20 shadow-xl py-1.5"
           >
-            {FILTER_OPTIONS.map((option) => {
+            {filterOptions.map((option) => {
               const isSelected = selectedFilter === option;
 
               return (
@@ -130,7 +215,7 @@ export function DiscoverScreen({
       <div className="flex flex-col gap-5">
         {visibleSections.map((section) => (
           <ArtworkCarouselRow
-            key={section.id}
+            key={section.title}
             title={section.title}
             items={section.cards}
             onSelectCard={onSelectArtwork}

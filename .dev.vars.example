@@ -1,0 +1,5 @@
+# Copie para .dev.vars (ignorado pelo Git). Usado só pelo Worker no seu PC.
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+# Secret key (sb_secret_...): ignora todas as regras de acesso. Nunca em VITE_ nem no Git.
+SUPABASE_SECRET_KEY=

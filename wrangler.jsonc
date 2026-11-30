@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ultramar",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/img/*"]
+  },
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "ultramar-artes" }],
+  "observability": { "enabled": true }
+  // Segredos (nunca aqui): SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY.
+  // Local: .dev.vars. Produção: npx wrangler secret put NOME
+}

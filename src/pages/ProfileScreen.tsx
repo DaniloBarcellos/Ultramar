@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
+import { fetchUserFavorites } from '../services/artworks';
 import {
-  fetchUserFavorites,
   updateUserProfile,
   type DbUserAccount,
 } from '../services/api';

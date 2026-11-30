@@ -1,15 +1,17 @@
+import type { ReportReason } from '../services/artworks';
+
 interface ReportArtworkModalProps {
   isOpen: boolean;
   isDarkTheme: boolean;
   onClose: () => void;
-  onSelectReason: (reason: string) => void;
+  onSelectReason: (reason: ReportReason) => void;
 }
 
-const REPORT_REASONS: readonly string[] = [
-  'classificação incorreta da arte',
-  'conteúdo sensível, violento ou inapropriado',
-  'imagem provavelmente gerada com IA',
-  'outro'
+const REPORT_REASONS: readonly { id: ReportReason; label: string }[] = [
+  { id: 'wrong_category', label: 'classificação incorreta da arte' },
+  { id: 'inappropriate', label: 'conteúdo sensível, violento ou inapropriado' },
+  { id: 'ai_generated', label: 'imagem provavelmente gerada com IA' },
+  { id: 'other', label: 'outro' }
 ];
 
 export function ReportArtworkModal({
@@ -65,12 +67,12 @@ export function ReportArtworkModal({
         <div className="flex flex-col gap-2">
           {REPORT_REASONS.map((reason) => (
             <button
-              key={reason}
+              key={reason.id}
               type="button"
-              onClick={() => onSelectReason(reason)}
+              onClick={() => onSelectReason(reason.id)}
               className={`w-full text-left px-4 py-2.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${optionButtonClass}`}
             >
-              {reason}
+              {reason.label}
             </button>
           ))}
         </div>
