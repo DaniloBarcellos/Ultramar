@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { AvatarUploadModal } from '../components/AvatarUploadModal';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
 import {
@@ -55,9 +54,8 @@ const ACHIEVEMENTS_CATALOG: Record<string, MedalConfig> = {
 };
 
 interface ProfileScreenProps {
-  currentUser?: DbUserAccount | null;
-  onUserUpdated?: (updatedUser: DbUserAccount) => void;
-  isGuest: boolean;
+  currentUser: DbUserAccount;
+  onUserUpdated: (updatedUser: DbUserAccount) => void;
   isDarkTheme: boolean;
   onLogout: () => void;
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
@@ -66,60 +64,46 @@ interface ProfileScreenProps {
 export function ProfileScreen({
   currentUser,
   onUserUpdated,
-  isGuest,
   isDarkTheme,
   onLogout,
   onSelectArtwork,
 }: ProfileScreenProps) {
   const [activeSubTab, setActiveSubTab] = useState<ProfileSubTab>('favorites');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(
-    currentUser?.avatar_url || null
-  );
   const [selectedMedalId, setSelectedMedalId] = useState<string | null>(null);
-  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState<boolean>(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
 
   const [favoriteCards, setFavoriteCards] = useState<ArtworkCardItem[]>([]);
-  const [isLoadingFavorites, setIsLoadingFavorites] = useState<boolean>(false);
+  const [isLoadingFavorites, setIsLoadingFavorites] = useState<boolean>(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const initialName = currentUser?.name || 'Nome completo';
-  const [displayName, setDisplayName] = useState<string>(initialName);
-  const [draftName, setDraftName] = useState<string>(initialName);
+  const displayName = currentUser.name;
+  const [draftName, setDraftName] = useState<string>(displayName);
   const [isEditingName, setIsEditingName] = useState<boolean>(false);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sincroniza estados quando o usuário logado muda
   useEffect(() => {
-    setDisplayName(currentUser?.name || 'Nome completo');
-    setDraftName(currentUser?.name || 'Nome completo');
-    setAvatarUrl(currentUser?.avatar_url || null);
-    setSelectedMedalId(null);
+    let isStale = false;
 
-    if (!currentUser?.user_id) {
-      setFavoriteCards([]);
-      return;
-    }
-
-    setIsLoadingFavorites(true);
     fetchUserFavorites(currentUser.user_id)
-      .then((artworks) => {
-        const mapped: ArtworkCardItem[] = artworks.map((art: any) => ({
-          id: art.art_id,
-          title: art.title,
-          colorHex: '#2A2D34',
-          imageUrl: Array.isArray(art.url_images) ? art.url_images[0] : undefined,
-        }));
-        setFavoriteCards(mapped);
+      .then((cards) => {
+        if (!isStale) setFavoriteCards(cards);
       })
-      .catch(() => setFavoriteCards([]))
-      .finally(() => setIsLoadingFavorites(false));
-  }, [currentUser]);
+      .catch((error: unknown) => {
+        console.error(error);
+        if (!isStale) setErrorMessage('Não foi possível carregar os favoritos.');
+      })
+      .finally(() => {
+        if (!isStale) setIsLoadingFavorites(false);
+      });
+
+    return () => {
+      isStale = true;
+    };
+  }, [currentUser.user_id]);
 
   // Mapeia apenas os achievements que existem no registro do banco deste usuário
-const achievementsList = Array.isArray(currentUser?.achievements)
-    ? currentUser.achievements
-    : [];
+  const achievementsList = currentUser.achievements;
 
   const userMedals: MedalConfig[] = achievementsList.map(
     (achievementKey) =>
@@ -153,34 +137,13 @@ const achievementsList = Array.isArray(currentUser?.achievements)
       return;
     }
 
-    setDisplayName(trimmedName);
-
-    if (currentUser?.user_id) {
-      try {
-        const updated = await updateUserProfile(currentUser.user_id, {
-          name: trimmedName,
-        });
-        localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
-        onUserUpdated?.(updated);
-      } catch (err) {
-        console.error(err);
-      }
-    }
-  };
-
-  const handleConfirmAvatar = async (newAvatarUrl: string | null): Promise<void> => {
-    setAvatarUrl(newAvatarUrl);
-
-    if (currentUser?.user_id) {
-      try {
-        const updated = await updateUserProfile(currentUser.user_id, {
-          avatar_url: newAvatarUrl ?? '',
-        });
-        localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
-        onUserUpdated?.(updated);
-      } catch (err) {
-        console.error(err);
-      }
+    try {
+      await updateUserProfile(currentUser.user_id, { name: trimmedName });
+      setErrorMessage(null);
+      onUserUpdated({ ...currentUser, name: trimmedName });
+    } catch (error) {
+      console.error(error);
+      setErrorMessage('Não foi possível salvar o nome.');
     }
   };
 
@@ -203,22 +166,17 @@ const achievementsList = Array.isArray(currentUser?.achievements)
     setSelectedMedalId((prevId) => (prevId === medalId ? null : medalId));
   };
 
-  const accountSubtitle = currentUser
-    ? currentUser.account_type === 2
-      ? 'Perfil Profissional (Artista)'
-      : 'Conta Comum'
-    : isGuest
-      ? 'visitante@app.com'
-      : 'email@gmail.com';
-
-  const accountStatusLabel = currentUser
-    ? `ID: ${currentUser.user_id.slice(-4)} • conectado ao Astra DB`
-    : isGuest
-      ? 'modo visitante'
-      : 'conectado via Google';
+  const accountSubtitle = 'Conta comum';
+  const accountStatusLabel = 'conectado via Google';
 
   return (
     <div className="w-full flex flex-col gap-5 pb-4">
+      {errorMessage && (
+        <p role="alert" className="text-xs text-[#EF4444]">
+          {errorMessage}
+        </p>
+      )}
+
       <div className="flex justify-end">
         <button
           type="button"
@@ -246,22 +204,14 @@ const achievementsList = Array.isArray(currentUser?.achievements)
       <div className="flex items-center gap-4">
         <button
           type="button"
-          onClick={() => setIsAvatarModalOpen(true)}
-          aria-label="Alterar foto de perfil"
+          disabled
+          aria-label="Foto de perfil"
           style={{ borderColor: avatarBorderColor }}
           className="w-24 h-24 rounded-full border-[3px] bg-[#A7E8BD] overflow-hidden flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-sm"
         >
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt="Foto do usuário"
-              className="w-full h-full object-cover object-center"
-            />
-          ) : (
-            <span className="text-2xl font-bold text-[#1A1A1A]">
-              {displayName.charAt(0).toUpperCase()}
-            </span>
-          )}
+          <span className="text-2xl font-bold text-[#1A1A1A]">
+            {displayName.charAt(0).toUpperCase()}
+          </span>
         </button>
 
         <div className="flex-1 min-w-0 flex flex-col text-left">
@@ -493,14 +443,6 @@ const achievementsList = Array.isArray(currentUser?.achievements)
           })}
         </div>
       )}
-
-      <AvatarUploadModal
-        isOpen={isAvatarModalOpen}
-        isDarkTheme={isDarkTheme}
-        currentAvatarUrl={avatarUrl}
-        onClose={() => setIsAvatarModalOpen(false)}
-        onConfirmAvatar={(url) => void handleConfirmAvatar(url)}
-      />
 
       <LogoutConfirmModal
         isOpen={isLogoutModalOpen}

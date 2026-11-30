@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
-import { AvatarUploadModal } from '../components/AvatarUploadModal';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
 import {
   ARTIST_COLLECTIONS,
@@ -10,10 +9,14 @@ import {
 import { Post24Screen, type Post24Data } from './Post24Screen';
 import { ArtistAnalyticsScreen } from './ArtistAnalyticsScreen';
 import { NewArtworkScreen } from './NewArtworkScreen';
+import { updateUserProfile, type DbUserAccount } from '../services/api';
 
 type ArtistSubPage = 'none' | 'analytics' | 'new-artwork' | 'post-24';
 
 interface ArtistProfileScreenProps {
+  // Só vem preenchido quando é o perfil da própria pessoa logada.
+  account?: DbUserAccount;
+  onUserUpdated?: (updatedUser: DbUserAccount) => void;
   isDarkTheme: boolean;
   isOwnerView?: boolean;
   currentUserName: string;
@@ -25,11 +28,13 @@ interface ArtistProfileScreenProps {
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
 }
 
-const MAX_NAME_LENGTH = 16;
+const MAX_NAME_LENGTH = 30;
 const MAX_BIO_LENGTH = 100;
 const MEDAL_COLORS: readonly string[] = ['#F59E0B', '#9CA3AF', '#B45309'];
 
 export function ArtistProfileScreen({
+  account,
+  onUserUpdated,
   isDarkTheme,
   isOwnerView = true,
   currentUserName,
@@ -40,23 +45,22 @@ export function ArtistProfileScreen({
   onBackFromVisitor,
   onSelectArtwork
 }: ArtistProfileScreenProps) {
-  const [artistName, setArtistName] = useState<string>('João Ferreira');
-  const [draftName, setDraftName] = useState<string>('João Ferreira');
+  const [artistName, setArtistName] = useState<string>(
+    account?.name ?? 'João Ferreira'
+  );
+  const [draftName, setDraftName] = useState<string>(artistName);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isEditingName, setIsEditingName] = useState<boolean>(false);
 
-  const [bio, setBio] = useState<string>(
-    'descrição com limite de 100 caracteres'
-  );
-  const [draftBio, setDraftBio] = useState<string>(
-    'descrição com limite de 100 caracteres'
-  );
+  const [bio, setBio] = useState<string>(account?.bio ?? '');
+  const [draftBio, setDraftBio] = useState<string>(bio);
   const [isEditingBio, setIsEditingBio] = useState<boolean>(false);
 
-  const [followersCount, setFollowersCount] = useState<number>(1502);
+  const [followersCount, setFollowersCount] = useState<number>(
+    account?.followers_count ?? 1502
+  );
   const [isFollowing, setIsFollowing] = useState<boolean>(false);
 
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState<boolean>(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
   const [isCollectionsFilterOpen, setIsCollectionsFilterOpen] =
     useState<boolean>(false);
@@ -80,10 +84,29 @@ export function ArtistProfileScreen({
     }
   }, [isEditingBio]);
 
+  const saveProfile = async (
+    changes: { name?: string; bio?: string },
+    revert: () => void
+  ): Promise<void> => {
+    if (!account) return;
+    try {
+      await updateUserProfile(account.user_id, changes);
+      setSaveError(null);
+      onUserUpdated?.({ ...account, ...changes });
+    } catch (error) {
+      console.error(error);
+      revert();
+      setSaveError('Não foi possível salvar o perfil.');
+    }
+  };
+
   const handleConfirmNameEdit = (): void => {
     const trimmed = draftName.trim().slice(0, MAX_NAME_LENGTH);
     if (trimmed.length > 0) {
       setArtistName(trimmed);
+      if (trimmed !== artistName) {
+        void saveProfile({ name: trimmed }, () => setArtistName(artistName));
+      }
     } else {
       setDraftName(artistName);
     }
@@ -101,9 +124,10 @@ export function ArtistProfileScreen({
 
   const handleConfirmBioEdit = (): void => {
     const trimmed = draftBio.trim().slice(0, MAX_BIO_LENGTH);
-    setBio(
-      trimmed.length > 0 ? trimmed : 'descrição com limite de 100 caracteres'
-    );
+    setBio(trimmed);
+    if (trimmed !== bio) {
+      void saveProfile({ bio: trimmed }, () => setBio(bio));
+    }
     setIsEditingBio(false);
   };
 
@@ -130,7 +154,7 @@ export function ArtistProfileScreen({
     return (
       <ArtistAnalyticsScreen
         artistName={artistName}
-        avatarUrl={avatarUrl}
+        avatarUrl={null}
         isDarkTheme={isDarkTheme}
         onBack={() => setActiveSubPage('none')}
       />
@@ -230,6 +254,12 @@ export function ArtistProfileScreen({
 
   return (
     <div className="w-full flex flex-col gap-5 pb-4">
+      {saveError && (
+        <p role="alert" className="text-xs text-[#EF4444]">
+          {saveError}
+        </p>
+      )}
+
       <div className="flex items-center justify-between">
         {!isOwnerView && onBackFromVisitor ? (
           <button
@@ -283,18 +313,10 @@ export function ArtistProfileScreen({
         <div className="flex flex-col items-center gap-1">
           <button
             type="button"
-            disabled={!isOwnerView}
-            onClick={() => setIsAvatarModalOpen(true)}
+            disabled
             aria-label="Foto do artista"
             className="w-20 h-20 rounded-full border-2 border-[#1A1A1A] bg-[#A7E8BD] overflow-hidden flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-default shadow-sm"
           >
-            {avatarUrl && (
-              <img
-                src={avatarUrl}
-                alt="Foto do artista"
-                className="w-full h-full object-cover object-center"
-              />
-            )}
           </button>
 
           <button
@@ -368,7 +390,7 @@ export function ArtistProfileScreen({
               }}
               className="mt-1 text-[11px] leading-snug text-[#4273B8]/90 hover:text-[#467DD1] break-words cursor-pointer disabled:cursor-default"
             >
-              {bio}
+              {bio || (isOwnerView ? 'Adicionar descrição' : '')}
             </button>
           )}
 
@@ -534,14 +556,6 @@ export function ArtistProfileScreen({
           {ARTIST_RECENT_WORKS.map((item) => renderArtistCard(item))}
         </div>
       </section>
-
-      <AvatarUploadModal
-        isOpen={isAvatarModalOpen}
-        isDarkTheme={isDarkTheme}
-        currentAvatarUrl={avatarUrl}
-        onClose={() => setIsAvatarModalOpen(false)}
-        onConfirmAvatar={setAvatarUrl}
-      />
 
       <LogoutConfirmModal
         isOpen={isLogoutModalOpen}

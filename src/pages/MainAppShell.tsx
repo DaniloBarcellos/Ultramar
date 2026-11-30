@@ -9,23 +9,21 @@ import { ProfileScreen } from './ProfileScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { type DbUserAccount } from '../services/api';
 
-export type AccountRole = 'common' | 'artist';
-
 interface MainAppShellProps {
-  accountRole: AccountRole;
-  currentUser?: DbUserAccount | null;
-  isGuest: boolean;
+  currentUser: DbUserAccount | null;
   isDarkTheme: boolean;
   onToggleDarkTheme: (enabled: boolean) => void;
+  onUserUpdated: (user: DbUserAccount) => void;
+  onGoogleLogin: () => void;
   onLogout: () => void;
 }
 
 export function MainAppShell({
-  accountRole,
   currentUser,
-  isGuest,
   isDarkTheme,
   onToggleDarkTheme,
+  onUserUpdated,
+  onGoogleLogin,
   onLogout
 }: MainAppShellProps) {
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
@@ -36,8 +34,7 @@ export function MainAppShell({
   const [activePost24, setActivePost24] = useState<Post24Data | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
-  const currentUserName =
-    accountRole === 'artist' ? 'João Ferreira' : 'Letícia Lima Soares';
+  const currentUserName = currentUser?.name ?? 'Visitante';
 
   const handlePublishPost24 = (title: string, body: string): void => {
     setActivePost24({
@@ -70,7 +67,7 @@ export function MainAppShell({
       return (
         <ArtistProfileScreen
           isDarkTheme={isDarkTheme}
-          isOwnerView={accountRole === 'artist'}
+          isOwnerView={false}
           currentUserName={currentUserName}
           activePost24={activePost24}
           onPublishPost24={handlePublishPost24}
@@ -110,8 +107,34 @@ export function MainAppShell({
         );
 
       case 'profile':
-        return accountRole === 'artist' ? (
+        if (!currentUser) {
+          return (
+            <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center">
+              <p className="text-sm text-[#4273B8]">
+                Entre para ter um perfil, favoritar e avaliar artes.
+              </p>
+              <button
+                type="button"
+                onClick={onGoogleLogin}
+                className="w-full py-3 px-4 rounded-2xl bg-[#4273B8] hover:bg-[#36619E] text-[#E9E8FF] text-sm font-medium cursor-pointer"
+              >
+                Login com Google
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="text-xs text-[#4273B8] underline cursor-pointer"
+              >
+                Voltar ao início
+              </button>
+            </div>
+          );
+        }
+
+        return currentUser.account_type === 2 ? (
           <ArtistProfileScreen
+            account={currentUser}
+            onUserUpdated={onUserUpdated}
             isDarkTheme={isDarkTheme}
             isOwnerView={true}
             currentUserName={currentUserName}
@@ -124,7 +147,7 @@ export function MainAppShell({
         ) : (
           <ProfileScreen
             currentUser={currentUser}
-            isGuest={isGuest}
+            onUserUpdated={onUserUpdated}
             isDarkTheme={isDarkTheme}
             onLogout={onLogout}
             onSelectArtwork={setSelectedArtwork}
@@ -134,10 +157,10 @@ export function MainAppShell({
       case 'settings':
         return (
           <SettingsScreen
-            accountRole={accountRole}
+            currentUser={currentUser}
+            onUserUpdated={onUserUpdated}
             isDarkTheme={isDarkTheme}
             onToggleDarkTheme={onToggleDarkTheme}
-            onConfirmSubscriptionCancel={onLogout}
           />
         );
     }

@@ -1,45 +1,69 @@
 import { useState } from 'react';
-import { CancelSubscriptionModal } from '../components/CancelSubscriptionModal';
-import { ProAccountCheckoutModal } from '../components/ProAccountCheckoutModal';
 import { ToggleSwitch } from '../components/ToggleSwitch';
-import type { AccountRole } from './MainAppShell';
+import {
+  becomeArtist,
+  updateUserSettings,
+  type DbUserAccount
+} from '../services/api';
 
 interface SettingsScreenProps {
-  accountRole: AccountRole;
+  currentUser: DbUserAccount | null;
+  onUserUpdated: (updatedUser: DbUserAccount) => void;
   isDarkTheme: boolean;
   onToggleDarkTheme: (enabled: boolean) => void;
-  onConfirmSubscriptionCancel: () => void;
 }
 
 export function SettingsScreen({
-  accountRole,
+  currentUser,
+  onUserUpdated,
   isDarkTheme,
-  onToggleDarkTheme,
-  onConfirmSubscriptionCancel
+  onToggleDarkTheme
 }: SettingsScreenProps) {
-  const [isContentFilterEnabled, setIsContentFilterEnabled] =
-    useState<boolean>(false);
-  const [isProAccount, setIsProAccount] = useState<boolean>(false);
-  const [isProModalOpen, setIsProModalOpen] = useState<boolean>(false);
-  const [isCancelModalOpen, setIsCancelModalOpen] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleProToggleChange = (nextValue: boolean): void => {
-    if (nextValue) {
-      setIsProModalOpen(true);
-    } else {
-      setIsProAccount(false);
+  // Mostra a mudança só depois que o banco confirmou.
+  const save = async (action: () => Promise<void>): Promise<void> => {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      await action();
+      setErrorMessage(null);
+    } catch (error) {
+      console.error(error);
+      setErrorMessage('Não foi possível salvar. Tente de novo.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const handleConfirmProPurchase = (): void => {
-    setIsProAccount(true);
-    setIsProModalOpen(false);
+  const handleThemeChange = (enabled: boolean): void => {
+    if (!currentUser) {
+      onToggleDarkTheme(enabled);
+      return;
+    }
+    const theme = enabled ? 'dark' : 'light';
+    void save(async () => {
+      await updateUserSettings(currentUser.user_id, { theme });
+      onToggleDarkTheme(enabled);
+      onUserUpdated({ ...currentUser, theme });
+    });
   };
 
-  const handleSubscriptionToggleChange = (nextValue: boolean): void => {
-    if (nextValue) {
-      setIsCancelModalOpen(true);
-    }
+  const handleContentFilterChange = (enabled: boolean): void => {
+    if (!currentUser) return;
+    void save(async () => {
+      await updateUserSettings(currentUser.user_id, { hide_sensitive: enabled });
+      onUserUpdated({ ...currentUser, hide_sensitive: enabled });
+    });
+  };
+
+  const handleBecomeArtist = (): void => {
+    if (!currentUser) return;
+    void save(async () => {
+      await becomeArtist();
+      onUserUpdated({ ...currentUser, account_type: 2 });
+    });
   };
 
   return (
@@ -50,11 +74,18 @@ export function SettingsScreen({
         </span>
         <ToggleSwitch
           checked={isDarkTheme}
-          onChange={onToggleDarkTheme}
+          onChange={handleThemeChange}
           ariaLabel="Alternar modo escuro"
         />
       </div>
 
+      {errorMessage && (
+        <p role="alert" className="text-xs text-[#EF4444]">
+          {errorMessage}
+        </p>
+      )}
+
+      {currentUser && (
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-base font-medium text-[#4273B8]">
@@ -65,45 +96,31 @@ export function SettingsScreen({
           </p>
         </div>
         <ToggleSwitch
-          checked={isContentFilterEnabled}
-          onChange={setIsContentFilterEnabled}
+          checked={currentUser.hide_sensitive}
+          onChange={handleContentFilterChange}
           ariaLabel="Alternar filtro de conteúdo"
         />
       </div>
+      )}
 
-      {accountRole === 'common' && (
+      {currentUser?.account_type === 1 && (
         <div className="flex items-center justify-between gap-4 py-2">
           <div>
             <h2 className="text-base font-semibold text-[#4273B8]">
               Mudar tipo de conta
             </h2>
             <p className="text-xs opacity-75">
-              Mude a sua conta para profissional.
+              Vire artista, de graça. Não dá para desfazer pelo app.
             </p>
           </div>
 
           <ToggleSwitch
-            checked={isProAccount}
-            onChange={handleProToggleChange}
-            ariaLabel="Mudar tipo de conta para profissional"
+            checked={false}
+            onChange={handleBecomeArtist}
+            ariaLabel="Mudar tipo de conta para artista"
           />
         </div>
       )}
-
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1 max-w-[240px]">
-          <h2 className="text-base font-medium text-[#4273B8]">Assinatura</h2>
-          <p className="text-xs leading-relaxed opacity-75">
-            Está ativa no momento. Caso deseje encerrar, ative a opção e
-            confirme a sua senha. Sua conta ficará conosco por até 6 meses.
-          </p>
-        </div>
-        <ToggleSwitch
-          checked={isCancelModalOpen}
-          onChange={handleSubscriptionToggleChange}
-          ariaLabel="Encerrar assinatura"
-        />
-      </div>
 
       <div className="mt-auto pt-6 border-t border-[#467DD1]/20 flex flex-col gap-1.5">
         <span className="text-sm font-semibold text-[#4273B8]">
@@ -122,19 +139,6 @@ export function SettingsScreen({
         />
       </div>
 
-      <ProAccountCheckoutModal
-        isOpen={isProModalOpen}
-        isDarkTheme={isDarkTheme}
-        onClose={() => setIsProModalOpen(false)}
-        onConfirmPurchase={handleConfirmProPurchase}
-      />
-
-      <CancelSubscriptionModal
-        isOpen={isCancelModalOpen}
-        isDarkTheme={isDarkTheme}
-        onClose={() => setIsCancelModalOpen(false)}
-        onConfirmCancel={onConfirmSubscriptionCancel}
-      />
     </div>
   );
 }

@@ -3,11 +3,13 @@ import { DescriptionCarousel } from '../components/DescriptionCarousel';
 import { ONBOARDING_SLIDES } from '../data/onboarding-slides';
 
 interface WelcomeScreenProps {
+  errorMessage: string | null;
   onGoogleLogin: () => void;
   onGuestLogin: () => void;
 }
 
 export function WelcomeScreen({
+  errorMessage,
   onGoogleLogin,
   onGuestLogin
 }: WelcomeScreenProps) {
@@ -26,6 +28,11 @@ export function WelcomeScreen({
       </div>
 
       <div className="w-full flex flex-col items-center gap-3 mt-4">
+        {errorMessage && (
+          <p role="alert" className="text-xs text-center text-[#FCA5A5]">
+            {errorMessage}
+          </p>
+        )}
         <button
           type="button"
           onClick={onGoogleLogin}

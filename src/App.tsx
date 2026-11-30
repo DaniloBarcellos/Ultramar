@@ -1,76 +1,118 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MobileViewportFrame } from './components/MobileViewportFrame';
-import { GuestAccountSelectScreen } from './pages/GuestAccountSelectScreen';
-import { MainAppShell, type AccountRole } from './pages/MainAppShell';
+import { MainAppShell } from './pages/MainAppShell';
 import { WelcomeScreen } from './pages/WelcomeScreen';
-import { type DbUserAccount } from './services/api';
-
-type AuthStep = 'welcome' | 'guest-select' | 'authenticated';
+import {
+  fetchUserAccount,
+  signInWithGoogle,
+  signOut,
+  type DbUserAccount
+} from './services/api';
+import { supabase } from './services/supabase';
 
 export function App() {
-  const [authStep, setAuthStep] = useState<AuthStep>('welcome');
-  const [currentUser, setCurrentUser] = useState<DbUserAccount | null>(null);
-  const [accountRole, setAccountRole] = useState<AccountRole>('common');
-  const [isGuestSession, setIsGuestSession] = useState<boolean>(false);
+  // undefined = ainda verificando a sessão; null = sem login.
+  const [userId, setUserId] = useState<string | null | undefined>(undefined);
+  const [loadedUser, setLoadedUser] = useState<DbUserAccount | null>(null);
+  const [isGuest, setIsGuest] = useState<boolean>(false);
   const [isDarkTheme, setIsDarkTheme] = useState<boolean>(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState<number>(0);
+
+  // Ignora os dados de uma conta anterior se a sessão mudou.
+  const currentUser = loadedUser?.user_id === userId ? loadedUser : null;
+
+  useEffect(() => {
+    // Não chamar o Supabase dentro deste callback: ele trava o cliente.
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    let isStale = false;
+
+    fetchUserAccount(userId)
+      .then((account) => {
+        if (isStale) return;
+        setLoadedUser(account);
+        setIsDarkTheme(account.theme === 'dark');
+        setErrorMessage(null);
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        if (!isStale) setErrorMessage('Não foi possível carregar sua conta.');
+      });
+
+    return () => {
+      isStale = true;
+    };
+  }, [userId, loadAttempt]);
 
   const handleGoogleLogin = (): void => {
-    setCurrentUser(null);
-    setAccountRole('common');
-    setIsGuestSession(false);
-    setAuthStep('authenticated');
-  };
-
-  const handleOpenGuestSelect = (): void => {
-    setAuthStep('guest-select');
-  };
-
-  const handleSelectDbAccount = (account: DbUserAccount): void => {
-    const mappedRole: AccountRole = account.account_type === 2 ? 'artist' : 'common';
-
-    setCurrentUser(account);
-    setAccountRole(mappedRole);
-    setIsDarkTheme(account.theme === 'dark');
-    setIsGuestSession(true);
-    localStorage.setItem('ultramar_active_user', JSON.stringify(account));
-    setAuthStep('authenticated');
+    setErrorMessage(null);
+    signInWithGoogle().catch((error: unknown) => {
+      console.error(error);
+      setErrorMessage('Não foi possível entrar com o Google.');
+    });
   };
 
   const handleLogout = (): void => {
-    setCurrentUser(null);
-    localStorage.removeItem('ultramar_active_user');
-    setAuthStep('welcome');
+    setIsGuest(false);
+    setErrorMessage(null);
+    if (!userId) return;
+    signOut().catch((error: unknown) => {
+      console.error(error);
+      setErrorMessage('Não foi possível sair da conta.');
+    });
   };
 
-  const hasGradientBackground = authStep !== 'authenticated';
+  const isInsideApp = currentUser !== null || (userId === null && isGuest);
+  const isLoading = userId === undefined || userId !== null;
 
   return (
-    <MobileViewportFrame
-      hasGradient={hasGradientBackground}
-      isDarkTheme={isDarkTheme}
-    >
-      {authStep === 'welcome' && (
-        <WelcomeScreen
-          onGoogleLogin={handleGoogleLogin}
-          onGuestLogin={handleOpenGuestSelect}
-        />
-      )}
-
-      {authStep === 'guest-select' && (
-        <GuestAccountSelectScreen
-          onSelectAccount={handleSelectDbAccount}
-          onBack={() => setAuthStep('welcome')}
-        />
-      )}
-
-      {authStep === 'authenticated' && (
+    <MobileViewportFrame hasGradient={!isInsideApp} isDarkTheme={isDarkTheme}>
+      {isInsideApp ? (
         <MainAppShell
+          key={currentUser?.user_id ?? 'guest'}
           currentUser={currentUser}
-          accountRole={accountRole}
-          isGuest={isGuestSession}
           isDarkTheme={isDarkTheme}
           onToggleDarkTheme={setIsDarkTheme}
+          onUserUpdated={setLoadedUser}
+          onGoogleLogin={handleGoogleLogin}
           onLogout={handleLogout}
+        />
+      ) : isLoading ? (
+        <main className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-sm">
+          {userId && errorMessage ? (
+            <>
+              <p role="alert">{errorMessage}</p>
+              <button
+                type="button"
+                onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+                className="px-5 py-2 rounded-full bg-[#4273B8] text-[#E9E8FF] cursor-pointer"
+              >
+                Tentar de novo
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="underline cursor-pointer"
+              >
+                Sair da conta
+              </button>
+            </>
+          ) : (
+            <p role="status">Carregando...</p>
+          )}
+        </main>
+      ) : (
+        <WelcomeScreen
+          errorMessage={errorMessage}
+          onGoogleLogin={handleGoogleLogin}
+          onGuestLogin={() => setIsGuest(true)}
         />
       )}
     </MobileViewportFrame>
