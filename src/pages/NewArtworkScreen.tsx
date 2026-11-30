@@ -10,9 +10,11 @@ import {
   MAX_ARTWORK_TITLE_LENGTH,
   MAX_SELECTED_CATEGORIES
 } from '../data/new-artwork-options';
+import { publishArtwork } from '../services/artworks';
 import { NewArtworkHelpScreen } from './NewArtworkHelpScreen';
 
 interface NewArtworkScreenProps {
+  artistId: string;
   isDarkTheme: boolean;
   onBack: () => void;
   onSuccessPublish?: () => void;
@@ -21,10 +23,12 @@ interface NewArtworkScreenProps {
 interface UploadedArtworkFile {
   id: string;
   name: string;
+  file: File;
   previewUrl: string;
 }
 
 export function NewArtworkScreen({
+  artistId,
   isDarkTheme,
   onBack,
   onSuccessPublish
@@ -46,6 +50,10 @@ export function NewArtworkScreen({
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [isConfirmSubmitOpen, setIsConfirmSubmitOpen] =
     useState<boolean>(false);
+
+  const [isPublishing, setIsPublishing] = useState<boolean>(false);
+  const [publishStatus, setPublishStatus] = useState<string>('');
+  const [publishError, setPublishError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -86,6 +94,7 @@ export function NewArtworkScreen({
       (file, index) => ({
         id: `${Date.now()}-${index}-${file.name}`,
         name: file.name,
+        file,
         previewUrl: URL.createObjectURL(file)
       })
     );
@@ -127,7 +136,33 @@ export function NewArtworkScreen({
     });
   };
 
-  const handleConfirmPublish = (): void => {
+  const handleConfirmPublish = async (): Promise<void> => {
+    if (isPublishing) return;
+    setIsPublishing(true);
+    setPublishError(null);
+
+    try {
+      await publishArtwork(
+        artistId,
+        {
+          title: title.trim(),
+          description: description.trim(),
+          tag: selectedTag,
+          isSensitive: hasSensitiveContent,
+          categories: selectedCategories,
+          files: files.map((item) => item.file)
+        },
+        setPublishStatus
+      );
+    } catch (error) {
+      setPublishError(
+        error instanceof Error ? error.message : 'Não foi possível publicar.'
+      );
+      setIsPublishing(false);
+      return;
+    }
+
+    files.forEach((item) => URL.revokeObjectURL(item.previewUrl));
     setIsConfirmSubmitOpen(false);
     if (onSuccessPublish) {
       onSuccessPublish();
@@ -419,7 +454,10 @@ export function NewArtworkScreen({
         <button
           type="button"
           disabled={!canSubmit}
-          onClick={() => setIsConfirmSubmitOpen(true)}
+          onClick={() => {
+            setPublishError(null);
+            setIsConfirmSubmitOpen(true);
+          }}
           className="w-44 py-2 rounded-full border border-[#467DD1] bg-[#4273B8] hover:bg-[#36619E] disabled:opacity-40 text-[#E9E8FF] text-xs font-semibold transition-all cursor-pointer shadow-sm"
         >
           enviar
@@ -475,21 +513,34 @@ export function NewArtworkScreen({
               Confirmar envio
             </h2>
             <p className="text-xs leading-relaxed opacity-85">
-              Deseja publicar esta arte com {files.length}{' '}
-              {files.length === 1 ? 'arquivo' : 'arquivos'}?
+              {isPublishing ? (
+                publishStatus
+              ) : (
+                <>
+                  Deseja publicar esta arte com {files.length}{' '}
+                  {files.length === 1 ? 'arquivo' : 'arquivos'}?
+                </>
+              )}
             </p>
+            {publishError && (
+              <p role="alert" className="text-xs text-[#E53935]">
+                {publishError}
+              </p>
+            )}
             <div className="w-full flex items-center gap-2.5 pt-1">
               <button
                 type="button"
+                disabled={isPublishing}
                 onClick={() => setIsConfirmSubmitOpen(false)}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-[#8E8E93]/40 text-xs font-medium cursor-pointer"
+                className="disabled:opacity-40 flex-1 py-2.5 px-4 rounded-xl border border-[#8E8E93]/40 text-xs font-medium cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
-                onClick={handleConfirmPublish}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-[#4273B8] text-[#E9E8FF] text-xs font-semibold cursor-pointer"
+                disabled={isPublishing}
+                onClick={() => void handleConfirmPublish()}
+                className="disabled:opacity-40 flex-1 py-2.5 px-4 rounded-xl bg-[#4273B8] text-[#E9E8FF] text-xs font-semibold cursor-pointer"
               >
                 Confirmar
               </button>

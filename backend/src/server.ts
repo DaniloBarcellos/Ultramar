@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { db } from './db';
 import { randomUUID } from 'node:crypto';
 import { DataAPIClient } from '@datastax/astra-db-ts';
+import { createArtworksRouter } from './artworks';
 
 const app = express();
 app.set('json replacer', (_key: string, value: unknown) =>
@@ -22,6 +23,8 @@ if (!token || !endpoint) {
 
 const client = new DataAPIClient(token);
 const db = client.db(endpoint!);
+
+app.use(createArtworksRouter(db));
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -409,7 +412,8 @@ app.post('/api/posts-24h/:postId/comments/:commentId/reaction', async (req, res)
   }
 });
 
-const port = process.env.PORT || 3001;
-app.listen(port, () => {
+const port = Number(process.env.PORT) || 3001;
+// Sem login, a API só atende este computador.
+app.listen(port, '127.0.0.1', () => {
   console.log(`API rodando em http://localhost:${port}`);
 });

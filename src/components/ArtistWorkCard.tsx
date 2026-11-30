@@ -31,6 +31,18 @@ export function ArtistWorkCard({
           : 'w-full h-[126px]'
       } rounded-xl border border-[#E9E8FF]/20 overflow-hidden shadow-sm`}
     >
+      {item.imageUrl && (
+        <img
+          src={item.imageUrl}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`absolute inset-0 w-full h-full object-cover ${
+            item.isBlurred ? 'blur-lg scale-110' : ''
+          }`}
+        />
+      )}
+
       <button
         type="button"
         onClick={() => onSelect(item)}

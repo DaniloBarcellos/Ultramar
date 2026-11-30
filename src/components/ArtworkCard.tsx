@@ -6,6 +6,7 @@ export interface ArtworkCardItem {
   title?: string;
   rating?: number;
   imageUrl?: string;
+  isBlurred?: boolean;
 }
 
 interface ArtworkCardProps {

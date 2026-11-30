@@ -8,6 +8,7 @@ import {
   ARTIST_RECENT_WORKS,
   ARTIST_TOP_RATED,
 } from '../data/artist-profile-mock';
+import { fetchArtistArtworks, type ApiArtwork } from '../services/artworks';
 import { updateUserProfile, type DbUserAccount } from '../services/api';
 import { ArtistAnalyticsScreen } from './ArtistAnalyticsScreen';
 import { NewArtworkScreen } from './NewArtworkScreen';
@@ -70,6 +71,13 @@ export function ArtistProfileScreen({
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
   const [activeSubPage, setActiveSubPage] = useState<ArtistSubPage>('none');
 
+  const artistId = currentUser?.user_id;
+  const [loadedWorks, setLoadedWorks] = useState<{
+    artistId: string;
+    items: ApiArtwork[];
+  } | null>(null);
+  const [worksVersion, setWorksVersion] = useState<number>(0);
+
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const bioInputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -83,6 +91,33 @@ export function ArtistProfileScreen({
     setAvatarUrl(currentUser?.avatar_url || null);
     setFollowersCount(currentUser?.stats_summary?.followers ?? 0);
   }, [currentUser, currentUserName]);
+
+  useEffect(() => {
+    if (!artistId) return;
+    let isCurrent = true;
+
+    fetchArtistArtworks(artistId)
+      .then((items) => {
+        if (isCurrent) setLoadedWorks({ artistId, items });
+      })
+      .catch((err) => console.error('Erro ao carregar obras:', err));
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [artistId, worksVersion]);
+
+  const recentWorks: ArtworkCardItem[] =
+    loadedWorks && loadedWorks.artistId === artistId
+      ? loadedWorks.items.map((work) => ({
+          id: work.art_id,
+          colorHex: '#4A4E69',
+          title: work.title,
+          rating: work.rating_avg,
+          imageUrl: work.images[0],
+          isBlurred: work.is_sensitive && (loggedInUser?.blur_content ?? true),
+        }))
+      : [];
 
   useEffect(() => {
     if (isEditingName) {
@@ -198,9 +233,13 @@ export function ArtistProfileScreen({
   if (activeSubPage === 'new-artwork' && isOwnerView) {
     return (
       <NewArtworkScreen
+        artistId={currentUser?.user_id ?? ''}
         isDarkTheme={isDarkTheme}
         onBack={() => setActiveSubPage('none')}
-        onSuccessPublish={() => setActiveSubPage('none')}
+        onSuccessPublish={() => {
+          setWorksVersion((version) => version + 1);
+          setActiveSubPage('none');
+        }}
       />
     );
   }
@@ -443,7 +482,7 @@ export function ArtistProfileScreen({
 
       <ArtistShowcaseSection
         title="Mais recentes"
-        items={ARTIST_RECENT_WORKS}
+        items={recentWorks.length > 0 ? recentWorks : ARTIST_RECENT_WORKS}
         isDarkTheme={isDarkTheme}
         isOwnerView={isOwnerView}
         hasFilter={true}
