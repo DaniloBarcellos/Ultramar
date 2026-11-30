@@ -6,7 +6,6 @@ import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
 import {
   ARTIST_COLLECTIONS,
   ARTIST_RECENT_WORKS,
-  ARTIST_TOP_RATED,
 } from '../data/artist-profile-mock';
 import { fetchArtistArtworks, type ApiArtwork } from '../services/artworks';
 import { updateUserProfile, type DbUserAccount } from '../services/api';
@@ -34,6 +33,7 @@ interface ArtistProfileScreenProps {
 const MAX_NAME_LENGTH = 24;
 const MAX_BIO_LENGTH = 100;
 const DEFAULT_BIO = 'descrição com limite de 100 caracteres';
+const MAX_TOP_RATED = 3;
 const MEDAL_COLORS: readonly string[] = ['#F59E0B', '#9CA3AF', '#B45309'];
 
 export function ArtistProfileScreen({
@@ -107,17 +107,38 @@ export function ArtistProfileScreen({
     };
   }, [artistId, worksVersion]);
 
-  const recentWorks: ArtworkCardItem[] =
-    loadedWorks && loadedWorks.artistId === artistId
-      ? loadedWorks.items.map((work) => ({
-          id: work.art_id,
-          colorHex: '#4A4E69',
-          title: work.title,
-          rating: work.rating_avg,
-          imageUrl: work.images[0],
-          isBlurred: work.is_sensitive && (loggedInUser?.blur_content ?? true),
-        }))
-      : [];
+  const hasLoadedWorks = loadedWorks?.artistId === artistId;
+  const artistWorks = (hasLoadedWorks && loadedWorks?.items) || [];
+
+  const toCard = (work: ApiArtwork): ArtworkCardItem => ({
+    id: work.art_id,
+    colorHex: '#4A4E69',
+    title: work.title,
+    rating: work.rating_avg,
+    imageUrl: work.images[0],
+    isBlurred: work.is_sensitive && (loggedInUser?.blur_content ?? true),
+    details: {
+      images: work.images,
+      subtitle: [work.tag, ...work.categories].filter(Boolean).join(' · '),
+      description: work.description,
+      artistName,
+    },
+  });
+
+  // Os exemplos só entram quando já se sabe que o artista não tem obras.
+  const recentWorks =
+    hasLoadedWorks && artistWorks.length === 0
+      ? ARTIST_RECENT_WORKS
+      : artistWorks.map(toCard);
+
+  // Empate na média: vence quem tem mais avaliações; depois, a mais recente.
+  const topRatedWorks = artistWorks
+    .filter((work) => work.rating_count > 0)
+    .sort(
+      (a, b) => b.rating_avg - a.rating_avg || b.rating_count - a.rating_count
+    )
+    .slice(0, MAX_TOP_RATED)
+    .map(toCard);
 
   useEffect(() => {
     if (isEditingName) {
@@ -168,6 +189,7 @@ export function ArtistProfileScreen({
         localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
         onUserUpdated?.(updated);
       } catch (err) {
+        setAvatarUrl(currentUser.avatar_url || null);
         console.error(err);
       }
     }
@@ -470,19 +492,21 @@ export function ArtistProfileScreen({
         onSelectArtwork={onSelectArtwork}
       />
 
-      <ArtistShowcaseSection
-        title="Mais bem avaliados"
-        items={ARTIST_TOP_RATED}
-        isDarkTheme={isDarkTheme}
-        isOwnerView={isOwnerView}
-        layout="grid"
-        medalColors={MEDAL_COLORS}
-        onSelectArtwork={onSelectArtwork}
-      />
+      {topRatedWorks.length > 0 && (
+        <ArtistShowcaseSection
+          title="Mais bem avaliados"
+          items={topRatedWorks}
+          isDarkTheme={isDarkTheme}
+          isOwnerView={isOwnerView}
+          layout="grid"
+          medalColors={MEDAL_COLORS}
+          onSelectArtwork={onSelectArtwork}
+        />
+      )}
 
       <ArtistShowcaseSection
         title="Mais recentes"
-        items={recentWorks.length > 0 ? recentWorks : ARTIST_RECENT_WORKS}
+        items={recentWorks}
         isDarkTheme={isDarkTheme}
         isOwnerView={isOwnerView}
         hasFilter={true}
