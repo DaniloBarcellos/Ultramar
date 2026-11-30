@@ -33,6 +33,23 @@ app.get('/api/users/:id', async (req, res) => {
   }
 });
 
+app.get('/api/artists', async (_req, res) => {
+  try {
+    const usersTable = db.table('users');
+    const allUsers = await usersTable.find({}).toArray();
+
+    const artists = allUsers
+      .map(serializeUser)
+      .filter((user: any) => user && (user.account_type === 2 || user.account_type === 3))
+      .sort((a: any, b: any) => a.name.localeCompare(b.name));
+
+    res.json(artists);
+  } catch (error: any) {
+    console.error('Erro ao buscar artistas:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get('/api/accounts/login-options', async (_req, res) => {
   try {
     const usersTable = db.table('users');
@@ -58,14 +75,25 @@ app.patch('/api/users/:id', async (req, res) => {
     if (typeof req.body.name === 'string' && req.body.name.trim()) {
       updates.name = req.body.name.trim().slice(0, 30);
     }
+    if (typeof req.body.bio === 'string') {
+      updates.bio = req.body.bio.trim().slice(0, 100);
+    }
     if (typeof req.body.avatar_url === 'string') {
       updates.avatar_url = req.body.avatar_url;
     }
+    if (req.body.theme === 'dark' || req.body.theme === 'light') {
+      updates.theme = req.body.theme;
+    }
+    if (typeof req.body.blur_content === 'boolean') {
+      updates.blur_content = req.body.blur_content;
+    }
 
-    await usersTable.updateOne(
-      { user_id: req.params.id },
-      { $set: updates }
-    );
+    if (Object.keys(updates).length > 0) {
+      await usersTable.updateOne(
+        { user_id: req.params.id },
+        { $set: updates }
+      );
+    }
 
     const updatedUser = await usersTable.findOne({ user_id: req.params.id });
     res.json(serializeUser(updatedUser));

@@ -89,7 +89,6 @@ export function ProfileScreen({
   const [isEditingName, setIsEditingName] = useState<boolean>(false);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sincroniza estados quando o usuário logado muda
   useEffect(() => {
     setDisplayName(currentUser?.name || 'Nome completo');
     setDraftName(currentUser?.name || 'Nome completo');
@@ -116,8 +115,7 @@ export function ProfileScreen({
       .finally(() => setIsLoadingFavorites(false));
   }, [currentUser]);
 
-  // Mapeia apenas os achievements que existem no registro do banco deste usuário
-const achievementsList = Array.isArray(currentUser?.achievements)
+  const achievementsList = Array.isArray(currentUser?.achievements)
     ? currentUser.achievements
     : [];
 
@@ -212,7 +210,7 @@ const achievementsList = Array.isArray(currentUser?.achievements)
       : 'email@gmail.com';
 
   const accountStatusLabel = currentUser
-    ? `ID: ${currentUser.user_id.slice(-4)} • conectado ao Astra DB`
+    ? `ID: ${currentUser.user_id.slice(-4)}`
     : isGuest
       ? 'modo visitante'
       : 'conectado via Google';

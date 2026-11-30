@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CancelSubscriptionModal } from '../components/CancelSubscriptionModal';
 import { ProAccountCheckoutModal } from '../components/ProAccountCheckoutModal';
 import { ToggleSwitch } from '../components/ToggleSwitch';
+import { updateUserProfile, type DbUserAccount } from '../services/api';
 import type { AccountRole } from './MainAppShell';
 
 interface SettingsScreenProps {
+  currentUser?: DbUserAccount | null;
+  onUserUpdated?: (updatedUser: DbUserAccount) => void;
   accountRole: AccountRole;
   isDarkTheme: boolean;
   onToggleDarkTheme: (enabled: boolean) => void;
@@ -12,16 +15,53 @@ interface SettingsScreenProps {
 }
 
 export function SettingsScreen({
+  currentUser,
+  onUserUpdated,
   accountRole,
   isDarkTheme,
   onToggleDarkTheme,
-  onConfirmSubscriptionCancel
+  onConfirmSubscriptionCancel,
 }: SettingsScreenProps) {
-  const [isContentFilterEnabled, setIsContentFilterEnabled] =
-    useState<boolean>(false);
+  const [isContentFilterEnabled, setIsContentFilterEnabled] = useState<boolean>(
+    currentUser?.blur_content ?? false
+  );
   const [isProAccount, setIsProAccount] = useState<boolean>(false);
   const [isProModalOpen, setIsProModalOpen] = useState<boolean>(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsContentFilterEnabled(currentUser?.blur_content ?? false);
+  }, [currentUser]);
+
+  const handleDarkThemeChange = async (enabled: boolean): Promise<void> => {
+    onToggleDarkTheme(enabled);
+
+    if (currentUser?.user_id) {
+      try {
+        const updated = await updateUserProfile(currentUser.user_id, {
+          theme: enabled ? 'dark' : 'light',
+        });
+        onUserUpdated?.(updated);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  const handleContentFilterChange = async (enabled: boolean): Promise<void> => {
+    setIsContentFilterEnabled(enabled);
+
+    if (currentUser?.user_id) {
+      try {
+        const updated = await updateUserProfile(currentUser.user_id, {
+          blur_content: enabled,
+        });
+        onUserUpdated?.(updated);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
 
   const handleProToggleChange = (nextValue: boolean): void => {
     if (nextValue) {
@@ -50,7 +90,7 @@ export function SettingsScreen({
         </span>
         <ToggleSwitch
           checked={isDarkTheme}
-          onChange={onToggleDarkTheme}
+          onChange={(val) => void handleDarkThemeChange(val)}
           ariaLabel="Alternar fundo escuro"
         />
       </div>
@@ -66,7 +106,7 @@ export function SettingsScreen({
         </div>
         <ToggleSwitch
           checked={isContentFilterEnabled}
-          onChange={setIsContentFilterEnabled}
+          onChange={(val) => void handleContentFilterChange(val)}
           ariaLabel="Alternar filtro de conteúdo"
         />
       </div>

@@ -36,6 +36,12 @@ export function App() {
     setAuthStep('authenticated');
   };
 
+  const handleUserUpdated = (updatedUser: DbUserAccount): void => {
+    setCurrentUser(updatedUser);
+    setIsDarkTheme(updatedUser.theme === 'dark');
+    localStorage.setItem('ultramar_active_user', JSON.stringify(updatedUser));
+  };
+
   const handleLogout = (): void => {
     setCurrentUser(null);
     localStorage.removeItem('ultramar_active_user');
@@ -66,6 +72,7 @@ export function App() {
       {authStep === 'authenticated' && (
         <MainAppShell
           currentUser={currentUser}
+          onUserUpdated={handleUserUpdated}
           accountRole={accountRole}
           isGuest={isGuestSession}
           isDarkTheme={isDarkTheme}

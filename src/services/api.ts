@@ -5,6 +5,7 @@ export interface DbUserAccount {
   user_id: string;
   account_type: 1 | 2 | 3;
   name: string;
+  bio?: string;
   avatar_url: string;
   theme: 'dark' | 'light';
   blur_content: boolean;
@@ -18,6 +19,14 @@ export interface DbUserAccount {
   created_at: string;
 }
 
+export interface UpdateUserPayload {
+  name?: string;
+  bio?: string;
+  avatar_url?: string;
+  theme?: 'dark' | 'light';
+  blur_content?: boolean;
+}
+
 export async function fetchLoginAccounts(): Promise<DbUserAccount[]> {
   const response = await fetch(`${API_BASE_URL}/api/accounts/login-options`);
   if (!response.ok) {
@@ -26,9 +35,17 @@ export async function fetchLoginAccounts(): Promise<DbUserAccount[]> {
   return response.json();
 }
 
+export async function fetchArtists(): Promise<DbUserAccount[]> {
+  const response = await fetch(`${API_BASE_URL}/api/artists`);
+  if (!response.ok) {
+    throw new Error('Falha ao carregar lista de artistas.');
+  }
+  return response.json();
+}
+
 export async function updateUserProfile(
   userId: string,
-  payload: { name?: string; avatar_url?: string }
+  payload: UpdateUserPayload
 ): Promise<DbUserAccount> {
   const response = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
     method: 'PATCH',
@@ -36,7 +53,7 @@ export async function updateUserProfile(
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error('Não foi possível salvar as alterações do perfil.');
+    throw new Error('Não foi possível salvar as alterações no banco.');
   }
   return response.json();
 }

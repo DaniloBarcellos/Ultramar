@@ -14,6 +14,7 @@ export type AccountRole = 'common' | 'artist';
 interface MainAppShellProps {
   accountRole: AccountRole;
   currentUser?: DbUserAccount | null;
+  onUserUpdated?: (updatedUser: DbUserAccount) => void;
   isGuest: boolean;
   isDarkTheme: boolean;
   onToggleDarkTheme: (enabled: boolean) => void;
@@ -23,6 +24,7 @@ interface MainAppShellProps {
 export function MainAppShell({
   accountRole,
   currentUser,
+  onUserUpdated,
   isGuest,
   isDarkTheme,
   onToggleDarkTheme,
@@ -31,13 +33,15 @@ export function MainAppShell({
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
   const [selectedArtwork, setSelectedArtwork] =
     useState<ArtworkCardItem | null>(null);
-  const [isViewingArtistOwner, setIsViewingArtistOwner] =
+  const [viewedArtist, setViewedArtist] = useState<DbUserAccount | null>(null);
+  const [isViewingArtworkOwner, setIsViewingArtworkOwner] =
     useState<boolean>(false);
   const [activePost24, setActivePost24] = useState<Post24Data | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const currentUserName =
-    accountRole === 'artist' ? 'João Ferreira' : 'Letícia Lima Soares';
+    currentUser?.name ||
+    (accountRole === 'artist' ? 'João Ferreira' : 'Letícia Lima Soares');
 
   const handlePublishPost24 = (title: string, body: string): void => {
     setActivePost24({
@@ -51,6 +55,17 @@ export function MainAppShell({
     });
   };
 
+  const handleSelectArtistFromDiscover = (artist: DbUserAccount): void => {
+    if (currentUser && artist.user_id === currentUser.user_id) {
+      setViewedArtist(null);
+      setIsViewingArtworkOwner(false);
+      setActiveTab('profile');
+    } else {
+      setIsViewingArtworkOwner(false);
+      setViewedArtist(artist);
+    }
+  };
+
   if (selectedArtwork) {
     return (
       <ArtworkDetailScreen
@@ -59,16 +74,34 @@ export function MainAppShell({
         onBack={() => setSelectedArtwork(null)}
         onOpenOwnerProfile={() => {
           setSelectedArtwork(null);
-          setIsViewingArtistOwner(true);
+          setIsViewingArtworkOwner(true);
         }}
       />
     );
   }
 
   const renderTabContent = () => {
-    if (isViewingArtistOwner) {
+    if (viewedArtist) {
       return (
         <ArtistProfileScreen
+          currentUser={viewedArtist}
+          isDarkTheme={isDarkTheme}
+          isOwnerView={false}
+          currentUserName={viewedArtist.name}
+          activePost24={activePost24}
+          onPublishPost24={handlePublishPost24}
+          onUpdatePost24={setActivePost24}
+          onLogout={onLogout}
+          onBackFromVisitor={() => setViewedArtist(null)}
+          onSelectArtwork={setSelectedArtwork}
+        />
+      );
+    }
+
+    if (isViewingArtworkOwner) {
+      return (
+        <ArtistProfileScreen
+          currentUser={currentUser}
           isDarkTheme={isDarkTheme}
           isOwnerView={accountRole === 'artist'}
           currentUserName={currentUserName}
@@ -76,7 +109,7 @@ export function MainAppShell({
           onPublishPost24={handlePublishPost24}
           onUpdatePost24={setActivePost24}
           onLogout={onLogout}
-          onBackFromVisitor={() => setIsViewingArtistOwner(false)}
+          onBackFromVisitor={() => setIsViewingArtworkOwner(false)}
           onSelectArtwork={setSelectedArtwork}
         />
       );
@@ -106,12 +139,15 @@ export function MainAppShell({
           <DiscoverScreen
             scrollContainerRef={mainScrollRef}
             onSelectArtwork={setSelectedArtwork}
+            onSelectArtist={handleSelectArtistFromDiscover}
           />
         );
 
       case 'profile':
         return accountRole === 'artist' ? (
           <ArtistProfileScreen
+            currentUser={currentUser}
+            onUserUpdated={onUserUpdated}
             isDarkTheme={isDarkTheme}
             isOwnerView={true}
             currentUserName={currentUserName}
@@ -124,6 +160,7 @@ export function MainAppShell({
         ) : (
           <ProfileScreen
             currentUser={currentUser}
+            onUserUpdated={onUserUpdated}
             isGuest={isGuest}
             isDarkTheme={isDarkTheme}
             onLogout={onLogout}
@@ -134,6 +171,8 @@ export function MainAppShell({
       case 'settings':
         return (
           <SettingsScreen
+            currentUser={currentUser}
+            onUserUpdated={onUserUpdated}
             accountRole={accountRole}
             isDarkTheme={isDarkTheme}
             onToggleDarkTheme={onToggleDarkTheme}
@@ -156,7 +195,8 @@ export function MainAppShell({
         activeTab={activeTab}
         isDarkTheme={isDarkTheme}
         onSelectTab={(tab) => {
-          setIsViewingArtistOwner(false);
+          setViewedArtist(null);
+          setIsViewingArtworkOwner(false);
           setActiveTab(tab);
         }}
       />

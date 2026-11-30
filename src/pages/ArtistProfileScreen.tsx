@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
+import { ArtistShowcaseSection } from '../components/ArtistShowcaseSection';
 import { AvatarUploadModal } from '../components/AvatarUploadModal';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
 import {
   ARTIST_COLLECTIONS,
   ARTIST_RECENT_WORKS,
-  ARTIST_TOP_RATED
+  ARTIST_TOP_RATED,
 } from '../data/artist-profile-mock';
-import { Post24Screen, type Post24Data } from './Post24Screen';
+import { updateUserProfile, type DbUserAccount } from '../services/api';
 import { ArtistAnalyticsScreen } from './ArtistAnalyticsScreen';
 import { NewArtworkScreen } from './NewArtworkScreen';
+import { Post24Screen, type Post24Data } from './Post24Screen';
 
 type ArtistSubPage = 'none' | 'analytics' | 'new-artwork' | 'post-24';
 
 interface ArtistProfileScreenProps {
+  currentUser?: DbUserAccount | null;
+  onUserUpdated?: (updatedUser: DbUserAccount) => void;
   isDarkTheme: boolean;
   isOwnerView?: boolean;
   currentUserName: string;
@@ -25,11 +29,14 @@ interface ArtistProfileScreenProps {
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
 }
 
-const MAX_NAME_LENGTH = 16;
+const MAX_NAME_LENGTH = 24;
 const MAX_BIO_LENGTH = 100;
+const DEFAULT_BIO = 'descrição com limite de 100 caracteres';
 const MEDAL_COLORS: readonly string[] = ['#F59E0B', '#9CA3AF', '#B45309'];
 
 export function ArtistProfileScreen({
+  currentUser,
+  onUserUpdated,
   isDarkTheme,
   isOwnerView = true,
   currentUserName,
@@ -38,33 +45,45 @@ export function ArtistProfileScreen({
   onUpdatePost24,
   onLogout,
   onBackFromVisitor,
-  onSelectArtwork
+  onSelectArtwork,
 }: ArtistProfileScreenProps) {
-  const [artistName, setArtistName] = useState<string>('João Ferreira');
-  const [draftName, setDraftName] = useState<string>('João Ferreira');
+  const resolvedName = currentUser?.name || currentUserName;
+
+  const [artistName, setArtistName] = useState<string>(resolvedName);
+  const [draftName, setDraftName] = useState<string>(resolvedName);
   const [isEditingName, setIsEditingName] = useState<boolean>(false);
 
-  const [bio, setBio] = useState<string>(
-    'descrição com limite de 100 caracteres'
-  );
+  const [bio, setBio] = useState<string>(currentUser?.bio || DEFAULT_BIO);
   const [draftBio, setDraftBio] = useState<string>(
-    'descrição com limite de 100 caracteres'
+    currentUser?.bio || DEFAULT_BIO
   );
   const [isEditingBio, setIsEditingBio] = useState<boolean>(false);
 
-  const [followersCount, setFollowersCount] = useState<number>(1502);
+  const [followersCount, setFollowersCount] = useState<number>(
+    currentUser?.stats_summary?.followers ?? 0
+  );
   const [isFollowing, setIsFollowing] = useState<boolean>(false);
 
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    currentUser?.avatar_url || null
+  );
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState<boolean>(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
-  const [isCollectionsFilterOpen, setIsCollectionsFilterOpen] =
-    useState<boolean>(false);
-  const [isRecentFilterOpen, setIsRecentFilterOpen] = useState<boolean>(false);
   const [activeSubPage, setActiveSubPage] = useState<ArtistSubPage>('none');
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const bioInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const nextName = currentUser?.name || currentUserName;
+    const nextBio = currentUser?.bio || DEFAULT_BIO;
+    setArtistName(nextName);
+    setDraftName(nextName);
+    setBio(nextBio);
+    setDraftBio(nextBio);
+    setAvatarUrl(currentUser?.avatar_url || null);
+    setFollowersCount(currentUser?.stats_summary?.followers ?? 0);
+  }, [currentUser, currentUserName]);
 
   useEffect(() => {
     if (isEditingName) {
@@ -80,31 +99,72 @@ export function ArtistProfileScreen({
     }
   }, [isEditingBio]);
 
-  const handleConfirmNameEdit = (): void => {
+  const handleConfirmNameEdit = async (): Promise<void> => {
     const trimmed = draftName.trim().slice(0, MAX_NAME_LENGTH);
-    if (trimmed.length > 0) {
-      setArtistName(trimmed);
-    } else {
-      setDraftName(artistName);
-    }
     setIsEditingName(false);
+
+    if (trimmed.length === 0 || trimmed === artistName) {
+      setDraftName(artistName);
+      return;
+    }
+
+    setArtistName(trimmed);
+
+    if (currentUser?.user_id) {
+      try {
+        const updated = await updateUserProfile(currentUser.user_id, {
+          name: trimmed,
+        });
+        localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
+        onUserUpdated?.(updated);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  const handleConfirmAvatar = async (newUrl: string | null): Promise<void> => {
+    setAvatarUrl(newUrl);
+
+    if (currentUser?.user_id) {
+      try {
+        const updated = await updateUserProfile(currentUser.user_id, {
+          avatar_url: newUrl ?? '',
+        });
+        localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
+        onUserUpdated?.(updated);
+      } catch (err) {
+        console.error(err);
+      }
+    }
   };
 
   const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Enter') {
-      handleConfirmNameEdit();
+      void handleConfirmNameEdit();
     } else if (event.key === 'Escape') {
       setDraftName(artistName);
       setIsEditingName(false);
     }
   };
 
-  const handleConfirmBioEdit = (): void => {
+  const handleConfirmBioEdit = async (): Promise<void> => {
     const trimmed = draftBio.trim().slice(0, MAX_BIO_LENGTH);
-    setBio(
-      trimmed.length > 0 ? trimmed : 'descrição com limite de 100 caracteres'
-    );
+    const finalBio = trimmed.length > 0 ? trimmed : DEFAULT_BIO;
+    setBio(finalBio);
     setIsEditingBio(false);
+
+    if (currentUser?.user_id) {
+      try {
+        const updated = await updateUserProfile(currentUser.user_id, {
+          bio: trimmed,
+        });
+        localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
+        onUserUpdated?.(updated);
+      } catch (err) {
+        console.error(err);
+      }
+    }
   };
 
   const handleToggleFollow = (): void => {
@@ -120,7 +180,7 @@ export function ArtistProfileScreen({
       <Post24Screen
         isArtistOwner={isOwnerView}
         isDarkTheme={isDarkTheme}
-        currentUserName={currentUserName}
+        currentUserName={artistName}
         post={activePost24}
         onPublishPost={onPublishPost24}
         onUpdatePost={onUpdatePost24}
@@ -149,87 +209,6 @@ export function ArtistProfileScreen({
       />
     );
   }
-
-  const renderArtistCard = (
-    item: ArtworkCardItem,
-    medalColorHex?: string,
-    isHorizontalCarousel = true
-  ) => {
-    const formattedRating =
-      item.rating !== undefined
-        ? Number.isInteger(item.rating)
-          ? String(item.rating)
-          : item.rating.toFixed(1)
-        : '4.5';
-
-    return (
-      <div
-        key={item.id}
-        style={{ backgroundColor: item.colorHex }}
-        className={`relative ${
-          isHorizontalCarousel
-            ? 'w-[96px] h-[126px] shrink-0'
-            : 'w-full h-[126px]'
-        } rounded-xl border border-[#E9E8FF]/20 overflow-hidden shadow-sm`}
-      >
-        <button
-          type="button"
-          onClick={() => onSelectArtwork(item)}
-          aria-label={item.title ?? item.id}
-          className="absolute inset-0 w-full h-full cursor-pointer"
-        />
-
-        <span
-          style={{
-            WebkitTextStroke: '0.8px #000000'
-          }}
-          className="pointer-events-none absolute top-2 left-2.5 text-white text-xs font-extrabold leading-none drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.95)]"
-        >
-          {formattedRating}
-        </span>
-
-        {medalColorHex && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill={medalColorHex}
-              stroke="#1A1A1A"
-              strokeWidth={1.3}
-              className="w-5 h-5 drop-shadow"
-            >
-              <circle cx="12" cy="8" r="6" />
-              <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
-            </svg>
-          </span>
-        )}
-
-        {isOwnerView && (
-          <button
-            type="button"
-            onClick={() => onSelectArtwork(item)}
-            aria-label={`Editar ${item.title ?? item.id}`}
-            className="absolute bottom-2 right-2 z-10 w-6 h-6 rounded-full bg-[#1A1A1A]/75 border border-[#467DD1] flex items-center justify-center text-[#467DD1] hover:bg-[#1A1A1A] cursor-pointer"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-3 h-3"
-            >
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-          </button>
-        )}
-      </div>
-    );
-  };
 
   return (
     <div className="w-full flex flex-col gap-5 pb-4">
@@ -291,12 +270,16 @@ export function ArtistProfileScreen({
             aria-label="Foto do artista"
             className="w-20 h-20 rounded-full border-2 border-[#1A1A1A] bg-[#A7E8BD] overflow-hidden flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-default shadow-sm"
           >
-            {avatarUrl && (
+            {avatarUrl ? (
               <img
                 src={avatarUrl}
                 alt="Foto do artista"
                 className="w-full h-full object-cover object-center"
               />
+            ) : (
+              <span className="text-xl font-bold text-[#1A1A1A]">
+                {artistName.charAt(0).toUpperCase()}
+              </span>
             )}
           </button>
 
@@ -325,7 +308,7 @@ export function ArtistProfileScreen({
               onChange={(event) =>
                 setDraftName(event.target.value.slice(0, MAX_NAME_LENGTH))
               }
-              onBlur={handleConfirmNameEdit}
+              onBlur={() => void handleConfirmNameEdit()}
               onKeyDown={handleNameKeyDown}
               aria-label="Editar nome do artista"
               className={`w-full px-1.5 py-0.5 rounded border border-[#467DD1] text-base font-bold text-[#4273B8] text-center focus:outline-none ${
@@ -355,7 +338,7 @@ export function ArtistProfileScreen({
               onChange={(event) =>
                 setDraftBio(event.target.value.slice(0, MAX_BIO_LENGTH))
               }
-              onBlur={handleConfirmBioEdit}
+              onBlur={() => void handleConfirmBioEdit()}
               aria-label="Editar bio do artista"
               className={`w-full mt-1 p-1.5 rounded border border-[#467DD1] text-[11px] leading-snug text-[#4273B8] text-center resize-none focus:outline-none ${
                 isDarkTheme ? 'bg-[#242426]' : 'bg-[#FFFFFF]'
@@ -377,20 +360,22 @@ export function ArtistProfileScreen({
 
           <div className="mt-2.5 flex flex-col items-center gap-1">
             <span className="text-xs font-bold text-[#4273B8]">
-              {followersCount}
+              {followersCount.toLocaleString('pt-BR')} seguidores
             </span>
 
-            <button
-              type="button"
-              onClick={handleToggleFollow}
-              className={`px-4 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
-                isFollowing
-                  ? 'bg-[#4273B8] border-[#4273B8] text-[#E9E8FF]'
-                  : 'border-[#467DD1] text-[#4273B8] hover:bg-[#467DD1]/15'
-              }`}
-            >
-              {isFollowing ? 'Seguindo' : 'Seguir'}
-            </button>
+            {!isOwnerView && (
+              <button
+                type="button"
+                onClick={handleToggleFollow}
+                className={`px-4 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
+                  isFollowing
+                    ? 'bg-[#4273B8] border-[#4273B8] text-[#E9E8FF]'
+                    : 'border-[#467DD1] text-[#4273B8] hover:bg-[#467DD1]/15'
+                }`}
+              >
+                {isFollowing ? 'Seguindo' : 'Seguir'}
+              </button>
+            )}
           </div>
         </div>
 
@@ -441,107 +426,42 @@ export function ArtistProfileScreen({
         )}
       </div>
 
-      <section className="space-y-2">
-        <div className="relative flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#4273B8]">Coleções</h2>
+      <ArtistShowcaseSection
+        title="Coleções"
+        items={ARTIST_COLLECTIONS}
+        isDarkTheme={isDarkTheme}
+        isOwnerView={isOwnerView}
+        hasFilter={true}
+        layout="carousel"
+        onSelectArtwork={onSelectArtwork}
+      />
 
-          <button
-            type="button"
-            onClick={() => setIsCollectionsFilterOpen((prev) => !prev)}
-            aria-label="Filtrar Coleções"
-            aria-expanded={isCollectionsFilterOpen}
-            className="p-1.5 rounded-full border border-[#E9E8FF]/25 hover:border-[#467DD1] text-[#467DD1] flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-3.5 h-3.5"
-            >
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </svg>
-          </button>
+      <ArtistShowcaseSection
+        title="Mais bem avaliados"
+        items={ARTIST_TOP_RATED}
+        isDarkTheme={isDarkTheme}
+        isOwnerView={isOwnerView}
+        layout="grid"
+        medalColors={MEDAL_COLORS}
+        onSelectArtwork={onSelectArtwork}
+      />
 
-          {isCollectionsFilterOpen && (
-            <div
-              className={`absolute right-0 top-8 z-30 w-44 rounded-2xl border p-3 shadow-xl text-xs ${
-                isDarkTheme
-                  ? 'bg-[#242426] border-[#E9E8FF]/20 text-[#E9E8FF]/70'
-                  : 'bg-[#FFFFFF] border-[#1A1A1A]/20 text-[#1A1A1A]/70'
-              }`}
-            >
-              Nenhuma classificação disponível ainda.
-            </div>
-          )}
-        </div>
-
-        <div className="-mr-5 pr-5 flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
-          {ARTIST_COLLECTIONS.map((item) => renderArtistCard(item))}
-        </div>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-bold text-[#4273B8]">
-          Mais bem avaliados
-        </h2>
-        <div className="grid grid-cols-3 gap-2">
-          {ARTIST_TOP_RATED.map((item, index) =>
-            renderArtistCard(item, MEDAL_COLORS[index], false)
-          )}
-        </div>
-      </section>
-
-      <section className="space-y-2">
-        <div className="relative flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#4273B8]">Mais recentes</h2>
-
-          <button
-            type="button"
-            onClick={() => setIsRecentFilterOpen((prev) => !prev)}
-            aria-label="Filtrar Mais recentes"
-            aria-expanded={isRecentFilterOpen}
-            className="p-1.5 rounded-full border border-[#E9E8FF]/25 hover:border-[#467DD1] text-[#467DD1] flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-3.5 h-3.5"
-            >
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </svg>
-          </button>
-
-          {isRecentFilterOpen && (
-            <div
-              className={`absolute right-0 top-8 z-30 w-44 rounded-2xl border p-3 shadow-xl text-xs ${
-                isDarkTheme
-                  ? 'bg-[#242426] border-[#E9E8FF]/20 text-[#E9E8FF]/70'
-                  : 'bg-[#FFFFFF] border-[#1A1A1A]/20 text-[#1A1A1A]/70'
-              }`}
-            >
-              Nenhuma classificação disponível ainda.
-            </div>
-          )}
-        </div>
-
-        <div className="-mr-5 pr-5 flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
-          {ARTIST_RECENT_WORKS.map((item) => renderArtistCard(item))}
-        </div>
-      </section>
+      <ArtistShowcaseSection
+        title="Mais recentes"
+        items={ARTIST_RECENT_WORKS}
+        isDarkTheme={isDarkTheme}
+        isOwnerView={isOwnerView}
+        hasFilter={true}
+        layout="carousel"
+        onSelectArtwork={onSelectArtwork}
+      />
 
       <AvatarUploadModal
         isOpen={isAvatarModalOpen}
         isDarkTheme={isDarkTheme}
         currentAvatarUrl={avatarUrl}
         onClose={() => setIsAvatarModalOpen(false)}
-        onConfirmAvatar={setAvatarUrl}
+        onConfirmAvatar={(url) => void handleConfirmAvatar(url)}
       />
 
       <LogoutConfirmModal

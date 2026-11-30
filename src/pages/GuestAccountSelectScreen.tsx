@@ -79,7 +79,7 @@ export function GuestAccountSelectScreen({
                   <div>
                     <p className="font-semibold text-sm text-white">{acc.name}</p>
                     <p className="text-xs text-white/60">
-                      {isArtist ? 'Artista (Tipo 2)' : 'Usuário Comum (Tipo 1)'}
+                      {isArtist ? 'Artista' : 'Usuário Comum'}
                     </p>
                   </div>
                 </div>

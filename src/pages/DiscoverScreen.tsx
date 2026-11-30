@@ -1,24 +1,42 @@
-import { useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { ArtworkCard, type ArtworkCardItem } from '../components/ArtworkCard';
 import { ArtworkCarouselRow } from '../components/ArtworkCarouselRow';
 import {
   DISCOVER_SECTIONS,
   FEATURED_DISCOVER_CARD,
-  FILTER_OPTIONS
+  FILTER_OPTIONS,
 } from '../data/discover-sections';
+import { fetchArtists, type DbUserAccount } from '../services/api';
 
 interface DiscoverScreenProps {
   scrollContainerRef: RefObject<HTMLElement | null>;
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
+  onSelectArtist: (artist: DbUserAccount) => void;
 }
 
 export function DiscoverScreen({
   scrollContainerRef,
-  onSelectArtwork
+  onSelectArtwork,
+  onSelectArtist,
 }: DiscoverScreenProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [artists, setArtists] = useState<DbUserAccount[]>([]);
   const [selectedFilter, setSelectedFilter] = useState<string>('limpar');
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    fetchArtists()
+      .then((data) => setArtists(data))
+      .catch((err) => console.error('Erro ao carregar artistas:', err));
+  }, []);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredArtists =
+    normalizedQuery.length > 0
+      ? artists.filter((artist) =>
+          artist.name.toLowerCase().includes(normalizedQuery)
+        )
+      : [];
 
   const visibleSections =
     selectedFilter === 'limpar'
@@ -33,40 +51,102 @@ export function DiscoverScreen({
   const handleScrollToTop = (): void => {
     scrollContainerRef.current?.scrollTo({
       top: 0,
-      behavior: 'smooth'
+      behavior: 'smooth',
     });
   };
 
   return (
     <div className="w-full flex flex-col gap-4 pb-4">
-      <div className="flex items-center gap-2">
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Buscar usuário..."
-          aria-label="Buscar usuário"
-          className="flex-1 h-10 px-4 rounded-full bg-[#242426] border border-[#E9E8FF]/15 text-sm text-[#E9E8FF] placeholder-[#E9E8FF]/40 focus:outline-none focus:border-[#467DD1]"
-        />
+      <div className="relative flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Buscar artista..."
+            aria-label="Buscar artista"
+            className="flex-1 h-10 px-4 rounded-full bg-[#242426] border border-[#E9E8FF]/15 text-sm text-[#E9E8FF] placeholder-[#E9E8FF]/40 focus:outline-none focus:border-[#467DD1]"
+          />
 
-        <button
-          type="button"
-          aria-label="Pesquisar"
-          className="w-11 h-10 rounded-full border border-[#E9E8FF]/20 hover:border-[#467DD1] flex items-center justify-center text-[#467DD1] transition-colors cursor-pointer shrink-0"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
+          {searchQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Limpar busca"
+              className="w-10 h-10 rounded-full border border-[#E9E8FF]/20 hover:border-[#467DD1] flex items-center justify-center text-xs text-[#E9E8FF]/70 cursor-pointer shrink-0"
+            >
+              ✕
+            </button>
+          )}
+
+          <button
+            type="button"
+            aria-label="Pesquisar"
+            className="w-11 h-10 rounded-full border border-[#E9E8FF]/20 hover:border-[#467DD1] flex items-center justify-center text-[#467DD1] transition-colors cursor-pointer shrink-0"
           >
-            <circle cx="11" cy="11" r="7" />
-            <line x1="20" y1="20" x2="16.2" y2="16.2" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <line x1="20" y1="20" x2="16.2" y2="16.2" />
+            </svg>
+          </button>
+        </div>
+
+        {normalizedQuery.length > 0 && (
+          <div className="rounded-2xl bg-[#242426] border border-[#E9E8FF]/20 shadow-xl overflow-hidden">
+            {filteredArtists.length === 0 ? (
+              <p className="px-4 py-3 text-xs text-[#E9E8FF]/60">
+                Nenhum artista encontrado para "{searchQuery}".
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E9E8FF]/10">
+                {filteredArtists.map((artist) => (
+                  <button
+                    key={artist.user_id}
+                    type="button"
+                    onClick={() => onSelectArtist(artist)}
+                    className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-[#467DD1]/15 transition-colors text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-full bg-[#A7E8BD] text-[#1A1A1A] font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
+                        {artist.avatar_url ? (
+                          <img
+                            src={artist.avatar_url}
+                            alt={artist.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          artist.name.charAt(0).toUpperCase()
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#E9E8FF] truncate">
+                          {artist.name}
+                        </p>
+                        <p className="text-[11px] text-[#E9E8FF]/60 truncate">
+                          {artist.account_type === 3
+                            ? 'Acervo / Domínio Público'
+                            : `${(artist.stats_summary?.followers ?? 0).toLocaleString('pt-BR')} seguidores`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="text-xs text-[#467DD1] font-medium shrink-0 ml-2">
+                      Ver perfil →
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <ArtworkCard
