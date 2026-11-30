@@ -65,3 +65,121 @@ export async function fetchUserFavorites(userId: string): Promise<any[]> {
   }
   return response.json();
 }
+
+export interface ApiPost24Comment {
+  id: string;
+  authorId: string;
+  authorName: string;
+  text: string;
+  likes: number;
+  dislikes: number;
+  userReaction: 'like' | 'dislike' | null;
+}
+
+export interface ApiPost24Data {
+  postId: string;
+  artistId: string;
+  title: string;
+  body: string;
+  createdAtLabel: string;
+  expiresAt: string;
+  likes: number;
+  dislikes: number;
+  userReaction: 'like' | 'dislike' | null;
+  comments: ApiPost24Comment[];
+}
+
+export async function fetchArtistPost24(
+  artistId: string,
+  viewerId?: string
+): Promise<ApiPost24Data | null> {
+  const query = viewerId ? `?viewerId=${encodeURIComponent(viewerId)}` : '';
+  const response = await fetch(
+    `${API_BASE_URL}/api/artists/${artistId}/post-24h${query}`
+  );
+  if (!response.ok) {
+    throw new Error('Erro ao carregar Post 24h.');
+  }
+  return response.json();
+}
+
+export async function createArtistPost24(
+  artistId: string,
+  title: string,
+  body: string
+): Promise<ApiPost24Data> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/artists/${artistId}/post-24h`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, body }),
+    }
+  );
+  if (!response.ok) {
+    throw new Error('Não foi possível publicar o Post 24h.');
+  }
+  return response.json();
+}
+
+export async function reactToPost24(
+  postId: string,
+  artistId: string,
+  userId: string,
+  reaction: 'like' | 'dislike'
+): Promise<ApiPost24Data> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/posts-24h/${postId}/reaction`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ artistId, userId, reaction }),
+    }
+  );
+  if (!response.ok) {
+    throw new Error('Erro ao registrar reação no post.');
+  }
+  return response.json();
+}
+
+export async function commentOnPost24(
+  postId: string,
+  artistId: string,
+  authorId: string,
+  authorName: string,
+  text: string
+): Promise<ApiPost24Data> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/posts-24h/${postId}/comments`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ artistId, authorId, authorName, text }),
+    }
+  );
+  if (!response.ok) {
+    throw new Error('Erro ao enviar comentário.');
+  }
+  return response.json();
+}
+
+export async function reactToPost24Comment(
+  postId: string,
+  commentId: string,
+  artistId: string,
+  userId: string,
+  reaction: 'like' | 'dislike'
+): Promise<ApiPost24Data> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/posts-24h/${postId}/comments/${commentId}/reaction`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ artistId, userId, reaction }),
+    }
+  );
+  if (!response.ok) {
+    throw new Error('Erro ao registrar reação no comentário.');
+  }
+  return response.json();
+}

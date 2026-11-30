@@ -1,31 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  commentOnPost24,
+  createArtistPost24,
+  fetchArtistPost24,
+  reactToPost24,
+  reactToPost24Comment,
+  type ApiPost24Comment,
+  type ApiPost24Data,
+} from '../services/api';
 
-export interface Post24Comment {
-  id: string;
-  authorName: string;
-  text: string;
-  likes: number;
-  dislikes: number;
-  userReaction: 'like' | 'dislike' | null;
-}
-
-export interface Post24Data {
-  title: string;
-  body: string;
-  createdAtLabel: string;
-  likes: number;
-  dislikes: number;
-  userReaction: 'like' | 'dislike' | null;
-  comments: Post24Comment[];
-}
+export type Post24Comment = ApiPost24Comment;
+export type Post24Data = ApiPost24Data;
 
 interface Post24ScreenProps {
+  artistId: string;
+  viewerUserId: string;
+  viewerUserName: string;
   isArtistOwner: boolean;
   isDarkTheme: boolean;
-  currentUserName: string;
-  post: Post24Data | null;
-  onPublishPost: (title: string, body: string) => void;
-  onUpdatePost: (updatedPost: Post24Data) => void;
   onBack: () => void;
 }
 
@@ -33,127 +25,138 @@ const MAX_TITLE_LENGTH = 25;
 const MAX_BODY_LENGTH = 400;
 
 export function Post24Screen({
+  artistId,
+  viewerUserId,
+  viewerUserName,
   isArtistOwner,
   isDarkTheme,
-  currentUserName,
-  post,
-  onPublishPost,
-  onUpdatePost,
-  onBack
+  onBack,
 }: Post24ScreenProps) {
+  const [post, setPost] = useState<Post24Data | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
   const [draftTitle, setDraftTitle] = useState<string>('');
   const [draftBody, setDraftBody] = useState<string>('');
   const [isPublishConfirmOpen, setIsPublishConfirmOpen] =
     useState<boolean>(false);
 
   const [draftComment, setDraftComment] = useState<string>('');
-  const [hasUserCommented, setHasUserCommented] = useState<boolean>(false);
-
   const [isReportConfirmOpen, setIsReportConfirmOpen] =
     useState<boolean>(false);
   const [isPostReported, setIsPostReported] = useState<boolean>(false);
 
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+
+    fetchArtistPost24(artistId, viewerUserId)
+      .then((data) => {
+        if (active) setPost(data);
+      })
+      .catch((err) => console.error(err))
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [artistId, viewerUserId]);
+
+  const hasUserCommented = Boolean(
+    post?.comments.some((comment) => comment.authorId === viewerUserId)
+  );
+
   const handleOpenPublishModal = (): void => {
-    if (!draftTitle.trim() || !draftBody.trim()) {
-      return;
-    }
+    if (!draftTitle.trim() || !draftBody.trim()) return;
     setIsPublishConfirmOpen(true);
   };
 
-  const handleConfirmPublish = (): void => {
-    onPublishPost(
-      draftTitle.trim().slice(0, MAX_TITLE_LENGTH),
-      draftBody.trim().slice(0, MAX_BODY_LENGTH)
-    );
-    setIsPublishConfirmOpen(false);
-  };
+  const handleConfirmPublish = async (): Promise<void> => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
 
-  const handleTogglePostReaction = (reaction: 'like' | 'dislike'): void => {
-    if (!post) return;
-
-    let nextLikes = post.likes;
-    let nextDislikes = post.dislikes;
-    let nextReaction: 'like' | 'dislike' | null = reaction;
-
-    if (post.userReaction === reaction) {
-      nextReaction = null;
-      if (reaction === 'like') nextLikes -= 1;
-      else nextDislikes -= 1;
-    } else {
-      if (post.userReaction === 'like') nextLikes -= 1;
-      if (post.userReaction === 'dislike') nextDislikes -= 1;
-
-      if (reaction === 'like') nextLikes += 1;
-      else nextDislikes += 1;
+    try {
+      const created = await createArtistPost24(
+        artistId,
+        draftTitle.trim().slice(0, MAX_TITLE_LENGTH),
+        draftBody.trim().slice(0, MAX_BODY_LENGTH)
+      );
+      setPost(created);
+      setIsPublishConfirmOpen(false);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    onUpdatePost({
-      ...post,
-      likes: nextLikes,
-      dislikes: nextDislikes,
-      userReaction: nextReaction
-    });
   };
 
-  const handleSendComment = (): void => {
-    if (!post || hasUserCommented) return;
+  const handleTogglePostReaction = async (
+    reaction: 'like' | 'dislike'
+  ): Promise<void> => {
+    if (!post || isSubmitting) return;
+    setIsSubmitting(true);
+
+    try {
+      const updated = await reactToPost24(
+        post.postId,
+        artistId,
+        viewerUserId,
+        reaction
+      );
+      setPost(updated);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSendComment = async (): Promise<void> => {
+    if (!post || hasUserCommented || isSubmitting) return;
     const trimmed = draftComment.trim();
     if (!trimmed) return;
 
-    const newComment: Post24Comment = {
-      id: `comment-${Date.now()}`,
-      authorName: currentUserName,
-      text: trimmed,
-      likes: 0,
-      dislikes: 0,
-      userReaction: null
-    };
-
-    onUpdatePost({
-      ...post,
-      comments: [newComment, ...post.comments]
-    });
-    setDraftComment('');
-    setHasUserCommented(true);
+    setIsSubmitting(true);
+    try {
+      const updated = await commentOnPost24(
+        post.postId,
+        artistId,
+        viewerUserId,
+        viewerUserName,
+        trimmed
+      );
+      setPost(updated);
+      setDraftComment('');
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleToggleCommentReaction = (
+  const handleToggleCommentReaction = async (
     commentId: string,
     reaction: 'like' | 'dislike'
-  ): void => {
-    if (!post) return;
+  ): Promise<void> => {
+    if (!post || isSubmitting) return;
+    setIsSubmitting(true);
 
-    const updatedComments = post.comments.map((comment) => {
-      if (comment.id !== commentId) return comment;
-
-      let nextLikes = comment.likes;
-      let nextDislikes = comment.dislikes;
-      let nextReaction: 'like' | 'dislike' | null = reaction;
-
-      if (comment.userReaction === reaction) {
-        nextReaction = null;
-        if (reaction === 'like') nextLikes -= 1;
-        else nextDislikes -= 1;
-      } else {
-        if (comment.userReaction === 'like') nextLikes -= 1;
-        if (comment.userReaction === 'dislike') nextDislikes -= 1;
-
-        if (reaction === 'like') nextLikes += 1;
-        else nextDislikes += 1;
-      }
-
-      return {
-        ...comment,
-        likes: nextLikes,
-        dislikes: nextDislikes,
-        userReaction: nextReaction
-      };
-    });
-
-    onUpdatePost({
-      ...post,
-      comments: updatedComments
-    });
+    try {
+      const updated = await reactToPost24Comment(
+        post.postId,
+        commentId,
+        artistId,
+        viewerUserId,
+        reaction
+      );
+      setPost(updated);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const modalSurfaceClass = isDarkTheme
@@ -163,6 +166,35 @@ export function Post24Screen({
   const boxBorderClass = isDarkTheme
     ? 'border-[#E9E8FF]/40 bg-[#222226]'
     : 'border-[#1A1A1A]/40 bg-[#FFFFFF]';
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex flex-col gap-5">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Voltar"
+            className="w-9 h-9 rounded-full border border-[#467DD1] text-[#467DD1] flex items-center justify-center cursor-pointer"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4"
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+          <h1 className="text-lg font-bold text-[#4273B8]">Post 24h</h1>
+        </div>
+        <p className="text-xs opacity-70">Carregando Post 24h...</p>
+      </div>
+    );
+  }
 
   if (!post && !isArtistOwner) {
     return (
@@ -258,7 +290,7 @@ export function Post24Screen({
           <button
             type="button"
             onClick={handleOpenPublishModal}
-            disabled={!draftTitle.trim() || !draftBody.trim()}
+            disabled={!draftTitle.trim() || !draftBody.trim() || isSubmitting}
             className="w-full py-2.5 px-4 rounded-xl bg-[#4273B8] hover:bg-[#36619E] disabled:opacity-40 text-[#E9E8FF] text-xs font-semibold transition-all cursor-pointer"
           >
             Enviar
@@ -282,7 +314,7 @@ export function Post24Screen({
                 <div className="absolute bottom-3 left-3 flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handleTogglePostReaction('like')}
+                    onClick={() => void handleTogglePostReaction('like')}
                     aria-label="Curtir post"
                     aria-pressed={post.userReaction === 'like'}
                     className={`px-2.5 py-1 rounded-full border text-xs flex items-center gap-1 bg-transparent text-[#FB923C] transition-all cursor-pointer ${
@@ -297,7 +329,7 @@ export function Post24Screen({
 
                   <button
                     type="button"
-                    onClick={() => handleTogglePostReaction('dislike')}
+                    onClick={() => void handleTogglePostReaction('dislike')}
                     aria-label="Não curtir post"
                     aria-pressed={post.userReaction === 'dislike'}
                     className={`px-2.5 py-1 rounded-full border text-xs flex items-center gap-1 bg-transparent text-[#FB923C] transition-all cursor-pointer ${
@@ -352,11 +384,11 @@ export function Post24Screen({
               <input
                 type="text"
                 value={draftComment}
-                disabled={hasUserCommented}
+                disabled={hasUserCommented || isSubmitting}
                 onChange={(event) => setDraftComment(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
-                    handleSendComment();
+                    void handleSendComment();
                   }
                 }}
                 placeholder={
@@ -370,8 +402,10 @@ export function Post24Screen({
 
               <button
                 type="button"
-                onClick={handleSendComment}
-                disabled={hasUserCommented || !draftComment.trim()}
+                onClick={() => void handleSendComment()}
+                disabled={
+                  hasUserCommented || !draftComment.trim() || isSubmitting
+                }
                 aria-label="Enviar comentário"
                 className="w-8 h-8 rounded-full border border-[#467DD1] text-[#467DD1] hover:bg-[#467DD1] hover:text-[#E9E8FF] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
@@ -405,7 +439,9 @@ export function Post24Screen({
               ) : (
                 post.comments.map((comment) => (
                   <div key={comment.id} className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-full border border-[#467DD1] bg-[#A7E8BD] shrink-0" />
+                    <div className="w-10 h-10 rounded-full border border-[#467DD1] bg-[#A7E8BD] text-[#1A1A1A] font-bold text-xs flex items-center justify-center shrink-0">
+                      {comment.authorName.charAt(0).toUpperCase()}
+                    </div>
 
                     <div className="flex-1 min-w-0 flex flex-col">
                       <span className="text-xs font-bold text-[#4273B8]">
@@ -416,44 +452,47 @@ export function Post24Screen({
                       </p>
 
                       <div className="flex items-center gap-3 mt-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleToggleCommentReaction(comment.id, 'like')
-                        }
-                        className="flex items-center gap-1 text-[11px] text-[#4273B8] cursor-pointer"
-                      >
-                        <span
-                          className={`w-5 h-5 rounded-full border bg-transparent text-[9px] flex items-center justify-center ${
-                            comment.userReaction === 'like'
-                              ? 'border-[#FB923C] border-2'
-                              : 'border-[#FB923C]/70'
-                          }`}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleToggleCommentReaction(comment.id, 'like')
+                          }
+                          className="flex items-center gap-1 text-[11px] text-[#4273B8] cursor-pointer"
                         >
-                          👍
-                        </span>
-                        <span>{comment.likes}</span>
-                      </button>
+                          <span
+                            className={`w-5 h-5 rounded-full border bg-transparent text-[9px] flex items-center justify-center ${
+                              comment.userReaction === 'like'
+                                ? 'border-[#FB923C] border-2'
+                                : 'border-[#FB923C]/70'
+                            }`}
+                          >
+                            👍
+                          </span>
+                          <span>{comment.likes}</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleToggleCommentReaction(comment.id, 'dislike')
-                        }
-                        className="flex items-center gap-1 text-[11px] text-[#4273B8] cursor-pointer"
-                      >
-                        <span
-                          className={`w-5 h-5 rounded-full border bg-transparent text-[9px] flex items-center justify-center ${
-                            comment.userReaction === 'dislike'
-                              ? 'border-[#FB923C] border-2'
-                              : 'border-[#FB923C]/70'
-                          }`}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleToggleCommentReaction(
+                              comment.id,
+                              'dislike'
+                            )
+                          }
+                          className="flex items-center gap-1 text-[11px] text-[#4273B8] cursor-pointer"
                         >
-                          👎
-                        </span>
-                        <span>{comment.dislikes}</span>
-                      </button>
-                    </div>
+                          <span
+                            className={`w-5 h-5 rounded-full border bg-transparent text-[9px] flex items-center justify-center ${
+                              comment.userReaction === 'dislike'
+                                ? 'border-[#FB923C] border-2'
+                                : 'border-[#FB923C]/70'
+                            }`}
+                          >
+                            👎
+                          </span>
+                          <span>{comment.dislikes}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))
@@ -489,10 +528,11 @@ export function Post24Screen({
               </button>
               <button
                 type="button"
-                onClick={handleConfirmPublish}
+                onClick={() => void handleConfirmPublish()}
+                disabled={isSubmitting}
                 className="flex-1 py-2.5 px-4 rounded-xl bg-[#4273B8] text-[#E9E8FF] text-xs font-semibold cursor-pointer"
               >
-                Confirmar
+                {isSubmitting ? 'Publicando...' : 'Confirmar'}
               </button>
             </div>
           </div>

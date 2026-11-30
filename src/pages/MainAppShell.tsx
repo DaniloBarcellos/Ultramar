@@ -94,6 +94,7 @@ export function MainAppShell({
           onLogout={onLogout}
           onBackFromVisitor={() => setViewedArtist(null)}
           onSelectArtwork={setSelectedArtwork}
+          loggedInUser={currentUser}
         />
       );
     }
@@ -111,6 +112,7 @@ export function MainAppShell({
           onLogout={onLogout}
           onBackFromVisitor={() => setIsViewingArtworkOwner(false)}
           onSelectArtwork={setSelectedArtwork}
+          loggedInUser={currentUser}
         />
       );
     }
@@ -156,6 +158,7 @@ export function MainAppShell({
             onUpdatePost24={setActivePost24}
             onLogout={onLogout}
             onSelectArtwork={setSelectedArtwork}
+            loggedInUser={currentUser}
           />
         ) : (
           <ProfileScreen

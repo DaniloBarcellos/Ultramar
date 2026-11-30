@@ -18,6 +18,7 @@ type ArtistSubPage = 'none' | 'analytics' | 'new-artwork' | 'post-24';
 interface ArtistProfileScreenProps {
   currentUser?: DbUserAccount | null;
   onUserUpdated?: (updatedUser: DbUserAccount) => void;
+  loggedInUser?: DbUserAccount | null;
   isDarkTheme: boolean;
   isOwnerView?: boolean;
   currentUserName: string;
@@ -178,12 +179,11 @@ export function ArtistProfileScreen({
   if (activeSubPage === 'post-24') {
     return (
       <Post24Screen
+        artistId={currentUser?.user_id ?? ''}
+        viewerUserId={loggedInUser?.user_id ?? currentUser?.user_id ?? 'guest'}
+        viewerUserName={loggedInUser?.name ?? artistName}
         isArtistOwner={isOwnerView}
         isDarkTheme={isDarkTheme}
-        currentUserName={artistName}
-        post={activePost24}
-        onPublishPost={onPublishPost24}
-        onUpdatePost={onUpdatePost24}
         onBack={() => setActiveSubPage('none')}
       />
     );
