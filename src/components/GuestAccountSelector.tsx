@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { DbUserAccount, fetchLoginAccounts } from '../services/api';
+import { fetchLoginAccounts, type DbUserAccount } from '../services/api';
 
 interface GuestAccountSelectorProps {
   onSelectAccount: (account: DbUserAccount, mappedRole: 'common' | 'artist') => void;

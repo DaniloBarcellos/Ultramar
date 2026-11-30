@@ -5,6 +5,7 @@ export interface ArtworkCardItem {
   colorHex: string;
   title?: string;
   rating?: number;
+  imageUrl?: string;
 }
 
 interface ArtworkCardProps {
