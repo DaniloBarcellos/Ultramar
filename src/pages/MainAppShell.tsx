@@ -56,6 +56,7 @@ export function MainAppShell({
     return (
       <ArtworkDetailScreen
         artwork={selectedArtwork}
+        currentUserId={currentUser?.user_id}
         isDarkTheme={isDarkTheme}
         onBack={() => setSelectedArtwork(null)}
         onOpenOwnerProfile={() => {
