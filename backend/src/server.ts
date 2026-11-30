@@ -4,10 +4,12 @@ import crypto from 'crypto';
 import { db } from './db';
 
 const app = express();
+app.set('json replacer', (_key: string, value: unknown) =>
+  typeof value === 'bigint' ? Number(value) : value
+);
 app.use(cors());
 app.use(express.json());
 
-// 1. Teste de saúde e listagem das tabelas CQL
 app.get('/api/health', async (_req, res) => {
   try {
     const tables = await db.listTables();
@@ -17,35 +19,6 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// 2. Inserir um usuário de teste na tabela 'users'
-app.post('/api/test/users', async (req, res) => {
-  try {
-    const usersTable = db.table('users');
-    const userId = crypto.randomUUID();
-    const accountType = req.body.account_type ?? 2; // 1: comum, 2: artista, 3: dominio_publico
-
-    const newUser = {
-      user_id: userId,
-      account_type: accountType,
-      name: req.body.name || 'Artista Teste',
-      avatar_url: req.body.avatar_url || '',
-      theme: 'dark',
-      blur_content: true,
-      subscription_status: accountType !== 3,
-      achievements: ['first_login'],
-      stats_summary: { followers: 0, profile_views: 0 },
-      is_monetizable: accountType === 2,
-      created_at: new Date().toISOString()
-    };
-
-    await usersTable.insertOne(newUser);
-    res.status(201).json(newUser);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// 3. Buscar usuário por ID
 app.get('/api/users/:id', async (req, res) => {
   try {
     const usersTable = db.table('users');
@@ -54,37 +27,104 @@ app.get('/api/users/:id', async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: 'Usuário não encontrado' });
     }
-    res.json(user);
+    res.json(serializeUser(user));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// Adicione console.error no catch da rota POST existente e crie esta rota GET de teste:
-app.get('/api/test/seed-user', async (_req, res) => {
+app.get('/api/accounts/login-options', async (_req, res) => {
   try {
     const usersTable = db.table('users');
-    const newUser = {
-      user_id: crypto.randomUUID(),
-      account_type: 2,
-      name: 'Ana Silva',
-      avatar_url: '',
-      theme: 'dark',
-      blur_content: true,
-      subscription_status: true,
-      achievements: ['first_login'],
-      stats_summary: { followers: 0, profile_views: 0 },
-      is_monetizable: true,
-      created_at: new Date().toISOString()
-    };
+    const allUsers = await usersTable.find({}).toArray();
 
-    await usersTable.insertOne(newUser);
-    res.status(201).json({ inserted: true, user: newUser });
+    const selectableAccounts = allUsers
+      .map(serializeUser)
+      .filter((user: any) => user.account_type === 1 || user.account_type === 2)
+      .sort((a: any, b: any) => a.account_type - b.account_type);
+
+    res.json(selectableAccounts);
   } catch (error: any) {
-    console.error('Erro ao inserir no Astra DB:', error);
-    res.status(500).json({ inserted: false, error: error.message, details: error });
+    console.error('Erro ao buscar contas:', error);
+    res.status(500).json({ error: error.message });
   }
 });
+
+app.patch('/api/users/:id', async (req, res) => {
+  try {
+    const usersTable = db.table('users');
+    const updates: Record<string, any> = {};
+
+    if (typeof req.body.name === 'string' && req.body.name.trim()) {
+      updates.name = req.body.name.trim().slice(0, 30);
+    }
+    if (typeof req.body.avatar_url === 'string') {
+      updates.avatar_url = req.body.avatar_url;
+    }
+
+    await usersTable.updateOne(
+      { user_id: req.params.id },
+      { $set: updates }
+    );
+
+    const updatedUser = await usersTable.findOne({ user_id: req.params.id });
+    res.json(serializeUser(updatedUser));
+  } catch (error: any) {
+    console.error('Erro ao atualizar perfil:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/users/:id/favorites', async (req, res) => {
+  try {
+    const favoritesTable = db.table('user_favorites');
+    const artworksTable = db.table('artworks');
+
+    const favLinks = await favoritesTable
+      .find({ user_id: req.params.id })
+      .toArray();
+
+    if (favLinks.length === 0) {
+      return res.json([]);
+    }
+
+    const artIds = favLinks.map((item: any) => item.art_id);
+    const artworks = await artworksTable
+      .find({ art_id: { $in: artIds } })
+      .toArray();
+
+    res.json(artworks);
+  } catch (error: any) {
+    console.error('Erro ao buscar favoritos:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+function serializeUser(user: any) {
+  if (!user) return null;
+
+  const rawStats =
+    user.stats_summary instanceof Map
+      ? Object.fromEntries(user.stats_summary)
+      : (user.stats_summary ?? {});
+
+  const cleanStats: Record<string, number> = {};
+  for (const [key, val] of Object.entries(rawStats)) {
+    cleanStats[key] = typeof val === 'bigint' ? Number(val) : Number(val ?? 0);
+  }
+
+  return {
+    ...user,
+    user_id: String(user.user_id ?? ''),
+    account_type: Number(user.account_type),
+    achievements: Array.isArray(user.achievements)
+      ? user.achievements
+      : user.achievements instanceof Set
+        ? Array.from(user.achievements)
+        : [],
+    stats_summary: cleanStats,
+  };
+}
 
 const port = process.env.PORT || 3001;
 app.listen(port, () => {

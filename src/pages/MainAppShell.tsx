@@ -7,11 +7,13 @@ import { DiscoverScreen } from './DiscoverScreen';
 import type { Post24Data } from './Post24Screen';
 import { ProfileScreen } from './ProfileScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { type DbUserAccount } from '../services/api';
 
 export type AccountRole = 'common' | 'artist';
 
 interface MainAppShellProps {
   accountRole: AccountRole;
+  currentUser?: DbUserAccount | null;
   isGuest: boolean;
   isDarkTheme: boolean;
   onToggleDarkTheme: (enabled: boolean) => void;
@@ -20,6 +22,7 @@ interface MainAppShellProps {
 
 export function MainAppShell({
   accountRole,
+  currentUser,
   isGuest,
   isDarkTheme,
   onToggleDarkTheme,
@@ -120,6 +123,7 @@ export function MainAppShell({
           />
         ) : (
           <ProfileScreen
+            currentUser={currentUser}
             isGuest={isGuest}
             isDarkTheme={isDarkTheme}
             onLogout={onLogout}

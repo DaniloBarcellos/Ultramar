@@ -3,13 +3,60 @@ import { AvatarUploadModal } from '../components/AvatarUploadModal';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
 import {
-  PROFILE_FAVORITE_CARDS,
-  PROFILE_MEDALS
-} from '../data/profile-mock';
+  fetchUserFavorites,
+  updateUserProfile,
+  type DbUserAccount,
+} from '../services/api';
 
 type ProfileSubTab = 'favorites' | 'achievements';
 
+interface MedalConfig {
+  id: string;
+  label: string;
+  borderColorHex: string;
+}
+
+const ACHIEVEMENTS_CATALOG: Record<string, MedalConfig> = {
+  explorer_bronze: {
+    id: 'explorer_bronze',
+    label: 'Explorador Bronze',
+    borderColorHex: '#CD7F32',
+  },
+  first_favorite: {
+    id: 'first_favorite',
+    label: 'Primeiro Favorito',
+    borderColorHex: '#E05A97',
+  },
+  art_patron: {
+    id: 'art_patron',
+    label: 'Mecenas da Arte',
+    borderColorHex: '#F4C430',
+  },
+  verified_creator: {
+    id: 'verified_creator',
+    label: 'Artista Verificado',
+    borderColorHex: '#38BDF8',
+  },
+  rising_star: {
+    id: 'rising_star',
+    label: 'Estrela em Ascensão',
+    borderColorHex: '#A855F7',
+  },
+  master_illustrator: {
+    id: 'master_illustrator',
+    label: 'Mestre Ilustrador',
+    borderColorHex: '#10B981',
+  },
+  first_login: {
+    id: 'first_login',
+    label: 'Primeiro Acesso',
+    borderColorHex: '#467DD1',
+  },
+};
+
 interface ProfileScreenProps {
+  currentUser?: DbUserAccount | null;
+  onUserUpdated?: (updatedUser: DbUserAccount) => void;
   isGuest: boolean;
   isDarkTheme: boolean;
   onLogout: () => void;
@@ -17,26 +64,73 @@ interface ProfileScreenProps {
 }
 
 export function ProfileScreen({
+  currentUser,
+  onUserUpdated,
   isGuest,
   isDarkTheme,
   onLogout,
-  onSelectArtwork
+  onSelectArtwork,
 }: ProfileScreenProps) {
   const [activeSubTab, setActiveSubTab] = useState<ProfileSubTab>('favorites');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    currentUser?.avatar_url || null
+  );
   const [selectedMedalId, setSelectedMedalId] = useState<string | null>(null);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState<boolean>(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState<boolean>(false);
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
 
-  const [displayName, setDisplayName] = useState<string>('Nome completo');
-  const [draftName, setDraftName] = useState<string>('Nome completo');
+  const [favoriteCards, setFavoriteCards] = useState<ArtworkCardItem[]>([]);
+  const [isLoadingFavorites, setIsLoadingFavorites] = useState<boolean>(false);
+
+  const initialName = currentUser?.name || 'Nome completo';
+  const [displayName, setDisplayName] = useState<string>(initialName);
+  const [draftName, setDraftName] = useState<string>(initialName);
   const [isEditingName, setIsEditingName] = useState<boolean>(false);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
-  const activeMedal = PROFILE_MEDALS.find(
-    (medal) => medal.id === selectedMedalId
+  // Sincroniza estados quando o usuário logado muda
+  useEffect(() => {
+    setDisplayName(currentUser?.name || 'Nome completo');
+    setDraftName(currentUser?.name || 'Nome completo');
+    setAvatarUrl(currentUser?.avatar_url || null);
+    setSelectedMedalId(null);
+
+    if (!currentUser?.user_id) {
+      setFavoriteCards([]);
+      return;
+    }
+
+    setIsLoadingFavorites(true);
+    fetchUserFavorites(currentUser.user_id)
+      .then((artworks) => {
+        const mapped: ArtworkCardItem[] = artworks.map((art: any) => ({
+          id: art.art_id,
+          title: art.title,
+          colorHex: '#2A2D34',
+          imageUrl: Array.isArray(art.url_images) ? art.url_images[0] : undefined,
+        }));
+        setFavoriteCards(mapped);
+      })
+      .catch(() => setFavoriteCards([]))
+      .finally(() => setIsLoadingFavorites(false));
+  }, [currentUser]);
+
+  // Mapeia apenas os achievements que existem no registro do banco deste usuário
+const achievementsList = Array.isArray(currentUser?.achievements)
+    ? currentUser.achievements
+    : [];
+
+  const userMedals: MedalConfig[] = achievementsList.map(
+    (achievementKey) =>
+      ACHIEVEMENTS_CATALOG[achievementKey] ?? {
+        id: String(achievementKey),
+        label: String(achievementKey).replace(/_/g, ' '),
+        borderColorHex: '#467DD1',
+      }
   );
+
+  const activeMedal = userMedals.find((medal) => medal.id === selectedMedalId);
 
   useEffect(() => {
     if (isEditingName) {
@@ -50,19 +144,49 @@ export function ProfileScreen({
     setIsEditingName(true);
   };
 
-  const handleConfirmNameEdit = (): void => {
-    const trimmedName = draftName.trim().slice(0, 16);
-    if (trimmedName.length > 0) {
-      setDisplayName(trimmedName);
-    } else {
-      setDraftName(displayName);
-    }
+  const handleConfirmNameEdit = async (): Promise<void> => {
+    const trimmedName = draftName.trim().slice(0, 24);
     setIsEditingName(false);
+
+    if (trimmedName.length === 0 || trimmedName === displayName) {
+      setDraftName(displayName);
+      return;
+    }
+
+    setDisplayName(trimmedName);
+
+    if (currentUser?.user_id) {
+      try {
+        const updated = await updateUserProfile(currentUser.user_id, {
+          name: trimmedName,
+        });
+        localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
+        onUserUpdated?.(updated);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  const handleConfirmAvatar = async (newAvatarUrl: string | null): Promise<void> => {
+    setAvatarUrl(newAvatarUrl);
+
+    if (currentUser?.user_id) {
+      try {
+        const updated = await updateUserProfile(currentUser.user_id, {
+          avatar_url: newAvatarUrl ?? '',
+        });
+        localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
+        onUserUpdated?.(updated);
+      } catch (err) {
+        console.error(err);
+      }
+    }
   };
 
   const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Enter') {
-      handleConfirmNameEdit();
+      void handleConfirmNameEdit();
     } else if (event.key === 'Escape') {
       setDraftName(displayName);
       setIsEditingName(false);
@@ -78,6 +202,20 @@ export function ProfileScreen({
   const handleToggleMedal = (medalId: string): void => {
     setSelectedMedalId((prevId) => (prevId === medalId ? null : medalId));
   };
+
+  const accountSubtitle = currentUser
+    ? currentUser.account_type === 2
+      ? 'Perfil Profissional (Artista)'
+      : 'Conta Comum'
+    : isGuest
+      ? 'visitante@app.com'
+      : 'email@gmail.com';
+
+  const accountStatusLabel = currentUser
+    ? `ID: ${currentUser.user_id.slice(-4)} • conectado ao Astra DB`
+    : isGuest
+      ? 'modo visitante'
+      : 'conectado via Google';
 
   return (
     <div className="w-full flex flex-col gap-5 pb-4">
@@ -113,12 +251,16 @@ export function ProfileScreen({
           style={{ borderColor: avatarBorderColor }}
           className="w-24 h-24 rounded-full border-[3px] bg-[#A7E8BD] overflow-hidden flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-sm"
         >
-          {avatarUrl && (
+          {avatarUrl ? (
             <img
               src={avatarUrl}
               alt="Foto do usuário"
               className="w-full h-full object-cover object-center"
             />
+          ) : (
+            <span className="text-2xl font-bold text-[#1A1A1A]">
+              {displayName.charAt(0).toUpperCase()}
+            </span>
           )}
         </button>
 
@@ -129,9 +271,9 @@ export function ProfileScreen({
                 ref={nameInputRef}
                 type="text"
                 value={draftName}
-                maxLength={16}
+                maxLength={24}
                 onChange={(event) => setDraftName(event.target.value)}
-                onBlur={handleConfirmNameEdit}
+                onBlur={() => void handleConfirmNameEdit()}
                 onKeyDown={handleNameKeyDown}
                 aria-label="Editar nome completo"
                 className={`w-full px-2 py-0.5 rounded-lg border border-[#467DD1] text-base font-bold text-[#4273B8] focus:outline-none ${
@@ -165,10 +307,10 @@ export function ProfileScreen({
           )}
 
           <span className="text-xs text-[#4273B8] mt-0.5 truncate">
-            {isGuest ? 'visitante@app.com' : 'email@gmail.com'}
+            {accountSubtitle}
           </span>
           <span className="text-[10px] text-[#4273B8]/80 mt-0.5">
-            {isGuest ? 'modo visitante' : 'conectado via Google'}
+            {accountStatusLabel}
           </span>
         </div>
       </div>
@@ -264,22 +406,51 @@ export function ProfileScreen({
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            {PROFILE_FAVORITE_CARDS.map((card) => (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => onSelectArtwork(card)}
-                aria-label={card.title ?? card.id}
-                style={{ backgroundColor: card.colorHex }}
-                className="w-full h-32 rounded-xl border border-[#E9E8FF]/15 hover:border-[#467DD1] active:scale-[0.98] transition-all cursor-pointer shadow-sm"
-              />
-            ))}
-          </div>
+          {isLoadingFavorites ? (
+            <div className="py-10 text-center text-xs text-[#4273B8]/70">
+              Carregando favoritos...
+            </div>
+          ) : favoriteCards.length === 0 ? (
+            <div className="py-10 px-4 rounded-2xl border border-dashed border-[#467DD1]/30 text-center">
+              <p className="text-xs font-medium text-[#4273B8]">
+                Nenhuma arte favoritada ainda
+              </p>
+              <p className="text-[11px] text-[#4273B8]/70 mt-1">
+                As obras que você curtir no feed aparecerão aqui.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              {favoriteCards.map((card) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => onSelectArtwork(card)}
+                  aria-label={card.title ?? card.id}
+                  style={{ backgroundColor: card.colorHex }}
+                  className="w-full h-32 rounded-xl border border-[#E9E8FF]/15 hover:border-[#467DD1] active:scale-[0.98] transition-all cursor-pointer shadow-sm overflow-hidden"
+                >
+                  {card.imageUrl && (
+                    <img
+                      src={card.imageUrl}
+                      alt={card.title ?? 'Arte favoritada'}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : userMedals.length === 0 ? (
+        <div className="py-10 px-4 rounded-2xl border border-dashed border-[#467DD1]/30 text-center mt-2">
+          <p className="text-xs font-medium text-[#4273B8]">
+            Nenhuma conquista desbloqueada ainda
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-y-6 gap-x-3 pt-4">
-          {PROFILE_MEDALS.map((medal) => {
+          {userMedals.map((medal) => {
             const isSelected = selectedMedalId === medal.id;
 
             return (
@@ -292,7 +463,7 @@ export function ProfileScreen({
               >
                 <div
                   style={{
-                    borderColor: isSelected ? medal.borderColorHex : undefined
+                    borderColor: isSelected ? medal.borderColorHex : undefined,
                   }}
                   className={`w-14 h-14 rounded-2xl border flex items-center justify-center transition-all ${
                     isSelected
@@ -328,7 +499,7 @@ export function ProfileScreen({
         isDarkTheme={isDarkTheme}
         currentAvatarUrl={avatarUrl}
         onClose={() => setIsAvatarModalOpen(false)}
-        onConfirmAvatar={setAvatarUrl}
+        onConfirmAvatar={(url) => void handleConfirmAvatar(url)}
       />
 
       <LogoutConfirmModal

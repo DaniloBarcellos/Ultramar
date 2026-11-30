@@ -1,67 +1,103 @@
+import { useEffect, useState } from 'react';
+import { fetchLoginAccounts, type DbUserAccount } from '../services/api';
+
 interface GuestAccountSelectScreenProps {
-  onSelectArtistAccount: () => void;
-  onSelectCommonAccount: () => void;
+  onSelectAccount: (account: DbUserAccount) => void;
   onBack: () => void;
 }
 
 export function GuestAccountSelectScreen({
-  onSelectArtistAccount,
-  onSelectCommonAccount,
-  onBack
+  onSelectAccount,
+  onBack,
 }: GuestAccountSelectScreenProps) {
+  const [accounts, setAccounts] = useState<DbUserAccount[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchLoginAccounts()
+      .then((data) => setAccounts(data))
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
-    <main className="flex-1 flex flex-col justify-between px-6 pt-12 pb-8 overflow-y-auto">
-      <div className="flex items-center">
+    <div className="flex flex-col h-full p-6 text-white">
+      <div className="flex items-center justify-between mb-6">
         <button
-          type="button"
           onClick={onBack}
-          aria-label="Voltar para tela inicial"
-          className="w-9 h-9 rounded-full border border-[#E9E8FF]/25 hover:border-[#467DD1] text-[#E9E8FF] flex items-center justify-center transition-colors cursor-pointer"
+          className="text-sm text-white/70 hover:text-white transition"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
+          ← Voltar
         </button>
+        <span className="text-xs uppercase tracking-wider text-white/50">
+          Contas de Acesso
+        </span>
       </div>
 
-      <div className="flex-1 flex flex-col justify-center gap-7">
-        <button
-          type="button"
-          onClick={onSelectArtistAccount}
-          className="w-full p-3.5 rounded-2xl border border-transparent hover:border-[#467DD1]/60 hover:bg-[#E9E8FF]/5 active:scale-[0.99] flex items-center gap-4 text-left transition-all cursor-pointer"
-        >
-          <div className="w-16 h-16 rounded-full border-2 border-[#1A1A1A] bg-[#A7E8BD] shrink-0 shadow-sm" />
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <span className="text-base font-bold text-[#4273B8]">
-              João Ferreira Almeida
-            </span>
-            <span className="text-xs font-medium text-[#467DD1]">
-              Artista
-            </span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={onSelectCommonAccount}
-          className="w-full p-3.5 rounded-2xl border border-transparent hover:border-[#467DD1]/60 hover:bg-[#E9E8FF]/5 active:scale-[0.99] flex items-center gap-4 text-left transition-all cursor-pointer"
-        >
-          <div className="w-16 h-16 rounded-full border-2 border-[#1A1A1A] bg-[#A7E8BD] shrink-0 shadow-sm" />
-          <span className="text-base font-bold text-[#4273B8]">
-            Letícia Lima Soares
-          </span>
-        </button>
+      <div className="mb-5">
+        <h1 className="text-xl font-bold">Entrar sem conta</h1>
+        <p className="text-xs text-white/60 mt-1">
+          Selecione um dos 4 perfis cadastrados no banco de dados para testar o app.
+        </p>
       </div>
 
-      <div className="h-6" />
-    </main>
+      {loading && (
+        <div className="flex-1 flex items-center justify-center text-sm text-white/60">
+          Carregando perfis do Astra DB...
+        </div>
+      )}
+
+      {error && (
+        <div className="p-4 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-200">
+          {error} — Verifique se o servidor backend está rodando na porta 3001.
+        </div>
+      )}
+
+      {!loading && !error && (
+        <div className="space-y-3 overflow-y-auto pr-1">
+          {accounts.map((acc) => {
+            const isArtist = acc.account_type === 2;
+            return (
+              <button
+                key={String(acc.user_id)}
+                onClick={() => onSelectAccount(acc)}
+                className="w-full flex items-center justify-between p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition text-left"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full bg-indigo-500/30 border border-white/15 flex items-center justify-center font-bold text-sm overflow-hidden">
+                    {acc.avatar_url ? (
+                      <img
+                        src={acc.avatar_url}
+                        alt={acc.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      acc.name.charAt(0).toUpperCase()
+                    )}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm text-white">{acc.name}</p>
+                    <p className="text-xs text-white/60">
+                      {isArtist ? 'Artista (Tipo 2)' : 'Usuário Comum (Tipo 1)'}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={`text-[11px] px-2.5 py-1 rounded-full font-medium ${
+                    isArtist
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-sky-500/20 text-sky-300'
+                  }`}
+                >
+                  {isArtist ? 'Artista' : 'Comum'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
