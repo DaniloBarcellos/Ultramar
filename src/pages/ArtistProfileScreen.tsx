@@ -108,11 +108,8 @@ export function ArtistProfileScreen({
   };
 
   const handleToggleFollow = (): void => {
-    setIsFollowing((prev) => {
-      const next = !prev;
-      setFollowersCount((count) => (next ? count + 1 : count - 1));
-      return next;
-    });
+    setIsFollowing(!isFollowing);
+    setFollowersCount((count) => (isFollowing ? count - 1 : count + 1));
   };
 
   if (activeSubPage === 'post-24') {
@@ -380,17 +377,19 @@ export function ArtistProfileScreen({
               {followersCount}
             </span>
 
-            <button
-              type="button"
-              onClick={handleToggleFollow}
-              className={`px-4 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
-                isFollowing
-                  ? 'bg-[#4273B8] border-[#4273B8] text-[#E9E8FF]'
-                  : 'border-[#467DD1] text-[#4273B8] hover:bg-[#467DD1]/15'
-              }`}
-            >
-              {isFollowing ? 'Seguindo' : 'Seguir'}
-            </button>
+            {!isOwnerView && (
+              <button
+                type="button"
+                onClick={handleToggleFollow}
+                className={`px-4 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
+                  isFollowing
+                    ? 'bg-[#4273B8] border-[#4273B8] text-[#E9E8FF]'
+                    : 'border-[#467DD1] text-[#4273B8] hover:bg-[#467DD1]/15'
+                }`}
+              >
+                {isFollowing ? 'Seguindo' : 'Seguir'}
+              </button>
+            )}
           </div>
         </div>
 
