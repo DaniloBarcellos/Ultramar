@@ -4,7 +4,6 @@ import { BottomNavBar, type AppTab } from '../components/BottomNavBar';
 import { ArtistProfileScreen } from './ArtistProfileScreen';
 import { ArtworkDetailScreen } from './ArtworkDetailScreen';
 import { DiscoverScreen } from './DiscoverScreen';
-import type { Post24Data } from './Post24Screen';
 import { ProfileScreen } from './ProfileScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { type DbUserAccount } from '../services/api';
@@ -36,24 +35,11 @@ export function MainAppShell({
   const [viewedArtist, setViewedArtist] = useState<DbUserAccount | null>(null);
   const [isViewingArtworkOwner, setIsViewingArtworkOwner] =
     useState<boolean>(false);
-  const [activePost24, setActivePost24] = useState<Post24Data | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const currentUserName =
     currentUser?.name ||
     (accountRole === 'artist' ? 'João Ferreira' : 'Letícia Lima Soares');
-
-  const handlePublishPost24 = (title: string, body: string): void => {
-    setActivePost24({
-      title,
-      body,
-      createdAtLabel: '29/11/2026',
-      likes: 0,
-      dislikes: 0,
-      userReaction: null,
-      comments: []
-    });
-  };
 
   const handleSelectArtistFromDiscover = (artist: DbUserAccount): void => {
     if (currentUser && artist.user_id === currentUser.user_id) {
@@ -85,16 +71,13 @@ export function MainAppShell({
       return (
         <ArtistProfileScreen
           currentUser={viewedArtist}
+          loggedInUser={currentUser}
           isDarkTheme={isDarkTheme}
           isOwnerView={false}
           currentUserName={viewedArtist.name}
-          activePost24={activePost24}
-          onPublishPost24={handlePublishPost24}
-          onUpdatePost24={setActivePost24}
           onLogout={onLogout}
           onBackFromVisitor={() => setViewedArtist(null)}
           onSelectArtwork={setSelectedArtwork}
-          loggedInUser={currentUser}
         />
       );
     }
@@ -103,16 +86,13 @@ export function MainAppShell({
       return (
         <ArtistProfileScreen
           currentUser={currentUser}
+          loggedInUser={currentUser}
           isDarkTheme={isDarkTheme}
           isOwnerView={accountRole === 'artist'}
           currentUserName={currentUserName}
-          activePost24={activePost24}
-          onPublishPost24={handlePublishPost24}
-          onUpdatePost24={setActivePost24}
           onLogout={onLogout}
           onBackFromVisitor={() => setIsViewingArtworkOwner(false)}
           onSelectArtwork={setSelectedArtwork}
-          loggedInUser={currentUser}
         />
       );
     }
@@ -149,16 +129,13 @@ export function MainAppShell({
         return accountRole === 'artist' ? (
           <ArtistProfileScreen
             currentUser={currentUser}
+            loggedInUser={currentUser}
             onUserUpdated={onUserUpdated}
             isDarkTheme={isDarkTheme}
             isOwnerView={true}
             currentUserName={currentUserName}
-            activePost24={activePost24}
-            onPublishPost24={handlePublishPost24}
-            onUpdatePost24={setActivePost24}
             onLogout={onLogout}
             onSelectArtwork={setSelectedArtwork}
-            loggedInUser={currentUser}
           />
         ) : (
           <ProfileScreen

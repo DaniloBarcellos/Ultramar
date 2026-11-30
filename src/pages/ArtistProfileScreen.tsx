@@ -17,14 +17,14 @@ type ArtistSubPage = 'none' | 'analytics' | 'new-artwork' | 'post-24';
 
 interface ArtistProfileScreenProps {
   currentUser?: DbUserAccount | null;
-  onUserUpdated?: (updatedUser: DbUserAccount) => void;
   loggedInUser?: DbUserAccount | null;
+  onUserUpdated?: (updatedUser: DbUserAccount) => void;
   isDarkTheme: boolean;
   isOwnerView?: boolean;
   currentUserName: string;
-  activePost24: Post24Data | null;
-  onPublishPost24: (title: string, body: string) => void;
-  onUpdatePost24: (updatedPost: Post24Data) => void;
+  activePost24?: Post24Data | null;
+  onPublishPost24?: (title: string, body: string) => void;
+  onUpdatePost24?: (updatedPost: Post24Data) => void;
   onLogout: () => void;
   onBackFromVisitor?: () => void;
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
@@ -37,13 +37,11 @@ const MEDAL_COLORS: readonly string[] = ['#F59E0B', '#9CA3AF', '#B45309'];
 
 export function ArtistProfileScreen({
   currentUser,
+  loggedInUser,
   onUserUpdated,
   isDarkTheme,
   isOwnerView = true,
   currentUserName,
-  activePost24,
-  onPublishPost24,
-  onUpdatePost24,
   onLogout,
   onBackFromVisitor,
   onSelectArtwork,
