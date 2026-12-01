@@ -82,11 +82,15 @@ function serializeArtwork(row: Record<string, unknown>) {
     art_id: String(row.art_id),
     artist_id: String(row.artist_id),
     title: String(row.title ?? ''),
+    description: String(row.description ?? ''),
+    tag: row.tag ? String(row.tag) : null,
+    categories: Array.from((row.categories ?? []) as Iterable<string>),
     images: Array.from((row.url_images ?? []) as Iterable<string>).map(
       publicImageUrl
     ),
     is_sensitive: Boolean(row.is_sensitive),
     rating_avg: Number(row.rating_avg ?? 0),
+    rating_count: Number(row.rating_count ?? 0),
     created_at: Number.isNaN(createdAt.getTime())
       ? ''
       : createdAt.toISOString(),
@@ -210,6 +214,99 @@ export function createArtworksRouter(db: Db): Router {
         console.warn(`Obra ${artId}: tag não salva, falta a coluna no Astra.`);
       }
       res.status(201).json(serializeArtwork(row));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // Só envia a foto; quem grava o endereço no perfil é o PATCH /api/users/:id.
+  router.post('/api/users/:userId/avatar', async (req, res) => {
+    try {
+      const { origin } = req.headers;
+      if (origin && !LOCAL_ORIGIN.test(origin)) {
+        throw new HttpError(403, 'Origem não permitida.');
+      }
+      const { userId } = req.params;
+      if (!UUID.test(userId)) throw new HttpError(400, 'Usuário inválido.');
+
+      const [image, ...others] = await readImages(await readForm(req));
+      if (!image || others.length > 0) {
+        throw new HttpError(400, 'Envie só uma imagem.');
+      }
+      if (!isR2Configured) {
+        throw new HttpError(503, 'O envio de imagens ainda não foi configurado.');
+      }
+      if (!(await db.table('users').findOne({ user_id: userId }))) {
+        throw new HttpError(404, 'Usuário não encontrado.');
+      }
+
+      const key = `avatars/${userId}/${randomUUID()}.jpg`;
+      await putJpeg(key, image);
+      res.status(201).json({ avatar_url: publicImageUrl(key) });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get('/api/artworks/:artId/ratings/:userId', async (req, res) => {
+    try {
+      const { artId, userId } = req.params;
+      if (!UUID.test(artId) || !UUID.test(userId)) {
+        throw new HttpError(400, 'Dados inválidos.');
+      }
+      const saved = await db
+        .table('artwork_ratings')
+        .findOne({ artwork_id: artId, user_id: userId });
+      res.json({ rating: Number(saved?.rating ?? 0) });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.put('/api/artworks/:artId/ratings/:userId', async (req, res) => {
+    try {
+      const { origin } = req.headers;
+      if (origin && !LOCAL_ORIGIN.test(origin)) {
+        throw new HttpError(403, 'Origem não permitida.');
+      }
+      const { artId, userId } = req.params;
+      const rating: unknown = req.body?.rating;
+      if (
+        !UUID.test(artId) ||
+        !UUID.test(userId) ||
+        typeof rating !== 'number' ||
+        ![1, 2, 3, 4, 5].includes(rating)
+      ) {
+        throw new HttpError(400, 'Dados inválidos.');
+      }
+
+      const artworks = db.table('artworks');
+      const ratings = db.table('artwork_ratings');
+      // No Astra, atualizar uma linha que não existe criaria uma obra vazia.
+      if (!(await artworks.findOne({ art_id: artId }))) {
+        throw new HttpError(404, 'Obra não encontrada.');
+      }
+      if (!(await db.table('users').findOne({ user_id: userId }))) {
+        throw new HttpError(404, 'Usuário não encontrado.');
+      }
+
+      // A chave é (obra, usuário): avaliar de novo substitui a nota anterior.
+      await ratings.insertOne({
+        artwork_id: artId,
+        user_id: userId,
+        rating,
+        updated_at: new Date().toISOString(),
+      });
+
+      const all = await ratings.find({ artwork_id: artId }).toArray();
+      const total = all.reduce((sum, row) => sum + Number(row.rating), 0);
+      const average = Math.round((total / all.length) * 100) / 100;
+      await artworks.updateOne(
+        { art_id: artId },
+        { $set: { rating_avg: average, rating_count: all.length } }
+      );
+
+      res.json({ rating, rating_avg: average, rating_count: all.length });
     } catch (error) {
       sendError(res, error);
     }

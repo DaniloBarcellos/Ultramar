@@ -1,3 +1,5 @@
+import { toJpeg } from './image';
+
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
@@ -106,10 +108,40 @@ export async function fetchArtists(): Promise<DbUserAccount[]> {
   return response.json();
 }
 
+const AVATAR_SIDE = 512;
+
+// Links blob: só existem no navegador de quem escolheu a foto.
+async function uploadAvatar(userId: string, blobUrl: string): Promise<string> {
+  const photo = await (await fetch(blobUrl)).blob();
+  const form = new FormData();
+  form.append(
+    'images',
+    await toJpeg(photo, AVATAR_SIDE, 'Não foi possível ler a foto.'),
+    'avatar.jpg'
+  );
+
+  const response = await fetch(`${API_BASE_URL}/api/users/${userId}/avatar`, {
+    method: 'POST',
+    body: form,
+  });
+  if (!response.ok) {
+    throw new Error('Não foi possível enviar a foto de perfil.');
+  }
+  const { avatar_url } = (await response.json()) as { avatar_url: string };
+  return avatar_url;
+}
+
 export async function updateUserProfile(
   userId: string,
   payload: UpdateUserPayload
 ): Promise<DbUserAccount> {
+  if (payload.avatar_url?.startsWith('blob:')) {
+    payload = {
+      ...payload,
+      avatar_url: await uploadAvatar(userId, payload.avatar_url),
+    };
+  }
+
   const response = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

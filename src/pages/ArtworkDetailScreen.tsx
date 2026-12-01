@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
 import { ReportArtworkModal } from '../components/ReportArtworkModal';
+import { fetchMyRating, rateArtwork } from '../services/artworks';
 
 interface ArtworkDetailScreenProps {
   artwork: ArtworkCardItem;
+  currentUserId?: string;
   isDarkTheme: boolean;
   onBack: () => void;
   onOpenOwnerProfile: () => void;
@@ -16,6 +18,7 @@ const PLACEHOLDER_DESCRIPTION =
 
 export function ArtworkDetailScreen({
   artwork,
+  currentUserId,
   isDarkTheme,
   onBack,
   onOpenOwnerProfile
@@ -27,11 +30,23 @@ export function ArtworkDetailScreen({
           id: artwork?.id ?? 'artwork-default',
           colorHex: artwork?.colorHex ?? '#264653',
           title: artwork?.title ?? 'Título',
-          rating: artwork?.rating
+          rating: artwork?.rating,
+          isBlurred: artwork?.isBlurred,
+          details: artwork?.details
         };
+
+  const details = safeArtwork.details;
+  const images = details?.images ?? [];
+  const [imageIndex, setImageIndex] = useState<number>(0);
+  const [failedImages, setFailedImages] = useState<readonly string[]>([]);
+  const [isRevealed, setIsRevealed] = useState<boolean>(false);
+  const currentImage = images[imageIndex];
+  const isHidden = Boolean(safeArtwork.isBlurred) && !isRevealed;
 
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [rating, setRating] = useState<number>(0);
+  const [isSavingRating, setIsSavingRating] = useState<boolean>(false);
+  const [ratingError, setRatingError] = useState<string | null>(null);
   const [isFavorited, setIsFavorited] = useState<boolean>(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [selectedReportReason, setSelectedReportReason] = useState<
@@ -69,6 +84,55 @@ export function ArtworkDetailScreen({
     setZoomScale((prev) =>
       Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number((prev + delta).toFixed(2))))
     );
+  };
+
+  // As obras de exemplo não existem no banco.
+  const ratedArtId = details ? safeArtwork.id : null;
+
+  useEffect(() => {
+    if (!ratedArtId || !currentUserId) return;
+    let isCurrent = true;
+
+    fetchMyRating(ratedArtId, currentUserId)
+      .then((saved) => {
+        // Se a pessoa já clicou, vale o clique.
+        if (isCurrent) setRating((prev) => prev || saved);
+      })
+      .catch((err) => console.error(err));
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [ratedArtId, currentUserId]);
+
+  const handleRate = async (value: number): Promise<void> => {
+    if (!ratedArtId) {
+      setRating(value);
+      return;
+    }
+    if (!currentUserId) {
+      setRatingError('Entre com uma conta para avaliar.');
+      return;
+    }
+    if (isSavingRating) return;
+
+    const previous = rating;
+    setRating(value);
+    setRatingError(null);
+    setIsSavingRating(true);
+    try {
+      await rateArtwork(ratedArtId, currentUserId, value);
+    } catch {
+      setRating(previous);
+      setRatingError('Não foi possível salvar a nota. Tente de novo.');
+    } finally {
+      setIsSavingRating(false);
+    }
+  };
+
+  const handleStepImage = (delta: number): void => {
+    setImageIndex((prev) => (prev + delta + images.length) % images.length);
+    setZoomScale(1);
   };
 
   const handleSelectReportReason = (reason: string): void => {
@@ -110,11 +174,66 @@ export function ArtworkDetailScreen({
             }}
             className="w-full h-full transition-transform duration-150 origin-center flex items-center justify-center"
           >
-            <div
-              className="w-28 h-28 rounded-full border border-white/20 pointer-events-none"
-              aria-hidden="true"
-            />
+            {!currentImage ? (
+              <div
+                className="w-28 h-28 rounded-full border border-white/20 pointer-events-none"
+                aria-hidden="true"
+              />
+            ) : failedImages.includes(currentImage) ? (
+              <p className="px-6 text-center text-xs text-[#E9E8FF]">
+                Não foi possível carregar a imagem.
+              </p>
+            ) : (
+              <img
+                key={currentImage}
+                src={currentImage}
+                alt={safeArtwork.title ?? ''}
+                draggable={false}
+                onError={() =>
+                  setFailedImages((prev) => [...prev, currentImage])
+                }
+                className={`absolute inset-0 w-full h-full object-contain ${
+                  isHidden ? 'blur-2xl' : ''
+                }`}
+              />
+            )}
           </div>
+
+          {currentImage && isHidden && (
+            <button
+              type="button"
+              onClick={() => setIsRevealed(true)}
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-48 px-4 py-2.5 rounded-2xl bg-[#1A1A1A]/80 border border-[#E9E8FF]/30 text-xs text-[#E9E8FF] cursor-pointer"
+            >
+              Conteúdo sensível. Toque para ver.
+            </button>
+          )}
+
+          {images.length > 1 && (
+            <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1.5 bg-[#1A1A1A]/75 border border-[#E9E8FF]/20 rounded-full px-2.5 py-1 text-[11px] text-[#E9E8FF]">
+              <button
+                type="button"
+                onClick={() => handleStepImage(-1)}
+                onDoubleClick={(event) => event.stopPropagation()}
+                aria-label="Imagem anterior"
+                className="px-1.5 hover:text-[#467DD1] cursor-pointer font-bold"
+              >
+                ‹
+              </button>
+              <span className="min-w-[30px] text-center">
+                {imageIndex + 1}/{images.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleStepImage(1)}
+                onDoubleClick={(event) => event.stopPropagation()}
+                aria-label="Próxima imagem"
+                className="px-1.5 hover:text-[#467DD1] cursor-pointer font-bold"
+              >
+                ›
+              </button>
+            </div>
+          )}
 
           <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 bg-[#1A1A1A]/75 border border-[#E9E8FF]/20 rounded-full px-2.5 py-1 text-[11px] text-[#E9E8FF]">
             <button
@@ -152,7 +271,7 @@ export function ArtworkDetailScreen({
                 {safeArtwork.title ?? 'Título'}
               </h1>
               <p className="text-sm font-medium text-[#4273B8]/90 mt-0.5">
-                Subtítulo
+                {details ? details.subtitle : 'Subtítulo'}
               </p>
             </div>
 
@@ -161,19 +280,21 @@ export function ArtworkDetailScreen({
               onClick={onOpenOwnerProfile}
               className="text-xs font-medium text-[#4273B8] hover:text-[#467DD1] underline-offset-2 hover:underline pt-1 shrink-0 cursor-pointer"
             >
-              Nome owner
+              {details ? details.artistName : 'Nome owner'}
             </button>
           </div>
 
           <div className="space-y-1">
             <p
-              className={`w-full p-3 rounded-xl border text-xs leading-relaxed text-[#4273B8] break-words ${
+              className={`w-full p-3 rounded-xl border text-xs leading-relaxed text-[#4273B8] break-words whitespace-pre-line ${
                 isDarkTheme
                   ? 'bg-[#242426] border-[#E9E8FF]/15'
                   : 'bg-[#FFFFFF] border-[#1A1A1A]/15'
               }`}
             >
-              {PLACEHOLDER_DESCRIPTION}
+              {details
+                ? details.description || 'Sem descrição.'
+                : PLACEHOLDER_DESCRIPTION}
             </p>
           </div>
 
@@ -190,7 +311,7 @@ export function ArtworkDetailScreen({
                   <button
                     key={starValue}
                     type="button"
-                    onClick={() => setRating(starValue)}
+                    onClick={() => void handleRate(starValue)}
                     aria-label={`${starValue} estrela${starValue > 1 ? 's' : ''}`}
                     aria-pressed={isFilled}
                     className="p-0.5 transition-transform active:scale-90 cursor-pointer"
@@ -231,6 +352,12 @@ export function ArtworkDetailScreen({
               </svg>
             </button>
           </div>
+
+          {ratingError && (
+            <p role="alert" className="text-xs text-[#EF4444] text-center">
+              {ratingError}
+            </p>
+          )}
 
           <div className="flex flex-col items-center gap-2 pt-1">
             <button

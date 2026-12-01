@@ -177,6 +177,7 @@ export function ProfileScreen({
         localStorage.setItem('ultramar_active_user', JSON.stringify(updated));
         onUserUpdated?.(updated);
       } catch (err) {
+        setAvatarUrl(currentUser.avatar_url || null);
         console.error(err);
       }
     }

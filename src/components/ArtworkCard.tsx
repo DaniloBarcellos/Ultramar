@@ -7,6 +7,13 @@ export interface ArtworkCardItem {
   rating?: number;
   imageUrl?: string;
   isBlurred?: boolean;
+  // Só nas obras reais; as de exemplo não têm.
+  details?: {
+    images: string[];
+    subtitle: string;
+    description: string;
+    artistName: string;
+  };
 }
 
 interface ArtworkCardProps {

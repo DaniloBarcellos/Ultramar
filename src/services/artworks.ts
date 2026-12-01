@@ -1,12 +1,17 @@
 import { API_BASE_URL } from './api';
+import { toJpeg } from './image';
 
 export interface ApiArtwork {
   art_id: string;
   artist_id: string;
   title: string;
+  description: string;
+  tag: string | null;
+  categories: string[];
   images: string[];
   is_sensitive: boolean;
   rating_avg: number;
+  rating_count: number;
   created_at: string;
 }
 
@@ -78,6 +83,38 @@ export async function fetchArtistArtworks(
   return response.json();
 }
 
+export async function fetchMyRating(
+  artId: string,
+  userId: string
+): Promise<number> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/artworks/${artId}/ratings/${userId}`
+  );
+  if (!response.ok) {
+    throw new Error('Falha ao carregar a sua nota.');
+  }
+  const { rating } = (await response.json()) as { rating: number };
+  return rating;
+}
+
+export async function rateArtwork(
+  artId: string,
+  userId: string,
+  rating: number
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/artworks/${artId}/ratings/${userId}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating })
+    }
+  );
+  if (!response.ok) {
+    throw new Error('Não foi possível salvar a nota.');
+  }
+}
+
 export async function publishArtwork(
   artistId: string,
   artwork: NewArtwork,
@@ -92,7 +129,12 @@ export async function publishArtwork(
 
   for (const [index, file] of artwork.files.entries()) {
     onStatus(`Preparando imagem ${index + 1} de ${artwork.files.length}...`);
-    form.append('images', await toJpeg(file), `${index + 1}.jpg`);
+    const jpeg = await toJpeg(
+      file,
+      MAX_SIDE,
+      `Não foi possível ler a imagem "${file.name}".`
+    );
+    form.append('images', jpeg, `${index + 1}.jpg`);
   }
 
   onStatus('Enviando...');
