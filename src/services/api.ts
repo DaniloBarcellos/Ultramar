@@ -19,12 +19,75 @@ export interface DbUserAccount {
   created_at: string;
 }
 
+export interface FollowStatusResponse {
+  isFollowing: boolean;
+  followersCount: number;
+}
+
+export interface FollowedArtistFeedSection {
+  artist: DbUserAccount;
+  artworks: {
+    id: string;
+    title?: string;
+    colorHex: string;
+    rating?: number;
+    imageUrl?: string;
+    isBlurred?: boolean;
+  }[];
+}
+
 export interface UpdateUserPayload {
   name?: string;
   bio?: string;
   avatar_url?: string;
   theme?: 'dark' | 'light';
   blur_content?: boolean;
+}
+
+export async function fetchAllUsers(): Promise<DbUserAccount[]> {
+  const response = await fetch(`${API_BASE_URL}/api/users`);
+  if (!response.ok) {
+    throw new Error('Falha ao carregar usuários.');
+  }
+  return response.json();
+}
+
+export async function fetchFollowStatus(
+  followerId: string,
+  targetId: string
+): Promise<FollowStatusResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/users/${followerId}/follow-status/${targetId}`
+  );
+  if (!response.ok) {
+    throw new Error('Erro ao consultar status de seguidor.');
+  }
+  return response.json();
+}
+
+export async function toggleFollowUser(
+  followerId: string,
+  targetId: string
+): Promise<FollowStatusResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/users/${followerId}/follow`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targetId }),
+  });
+  if (!response.ok) {
+    throw new Error('Erro ao atualizar seguidor.');
+  }
+  return response.json();
+}
+
+export async function fetchFollowingFeed(
+  userId: string
+): Promise<FollowedArtistFeedSection[]> {
+  const response = await fetch(`${API_BASE_URL}/api/users/${userId}/feed`);
+  if (!response.ok) {
+    throw new Error('Erro ao carregar feed.');
+  }
+  return response.json();
 }
 
 export async function fetchLoginAccounts(): Promise<DbUserAccount[]> {

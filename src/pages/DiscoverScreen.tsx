@@ -7,27 +7,52 @@ import {
   FILTER_OPTIONS,
 } from '../data/discover-sections';
 import { fetchArtists, type DbUserAccount } from '../services/api';
+import { fetchAllArtworks, type ApiArtwork } from '../services/artworks';
 
 interface DiscoverScreenProps {
   scrollContainerRef: RefObject<HTMLElement | null>;
+  blurContent?: boolean;
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
   onSelectArtist: (artist: DbUserAccount) => void;
 }
 
+function shuffleArtworks(items: ApiArtwork[]): ApiArtwork[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export function DiscoverScreen({
   scrollContainerRef,
+  blurContent = true,
   onSelectArtwork,
   onSelectArtist,
 }: DiscoverScreenProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [artists, setArtists] = useState<DbUserAccount[]>([]);
+  const [dbArtworks, setDbArtworks] = useState<ApiArtwork[]>([]);
+  const [randomSeed, setRandomSeed] = useState<number>(0);
   const [selectedFilter, setSelectedFilter] = useState<string>('limpar');
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
 
   useEffect(() => {
     fetchArtists()
-      .then((data) => setArtists(data))
+      .then((data) =>
+        setArtists(
+          data.filter((u) => u.account_type === 2 || u.account_type === 3)
+        )
+      )
       .catch((err) => console.error('Erro ao carregar artistas:', err));
+
+    fetchAllArtworks()
+      .then((works) => {
+        setDbArtworks(works);
+        setRandomSeed((prev) => prev + 1);
+      })
+      .catch((err) => console.error('Erro ao carregar artes:', err));
   }, []);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -42,6 +67,27 @@ export function DiscoverScreen({
     selectedFilter === 'limpar'
       ? DISCOVER_SECTIONS
       : DISCOVER_SECTIONS.filter((section) => section.title === selectedFilter);
+
+  const mapDbArtworkToCard = (
+    work: ApiArtwork,
+    suffix: string
+  ): ArtworkCardItem => ({
+    id: `${work.art_id}__${suffix}`,
+    title: work.title,
+    colorHex: '#2A2D34',
+    rating: work.rating_avg,
+    imageUrl: work.images[0],
+    isBlurred: work.is_sensitive && blurContent,
+  });
+
+  // Card em destaque usa uma arte real aleatória se existir no banco
+  const featuredCard: ArtworkCardItem =
+    dbArtworks.length > 0
+      ? mapDbArtworkToCard(
+          dbArtworks[randomSeed % dbArtworks.length],
+          'featured'
+        )
+      : FEATURED_DISCOVER_CARD;
 
   const handleSelectFilter = (option: string): void => {
     setSelectedFilter(option);
@@ -150,14 +196,16 @@ export function DiscoverScreen({
       </div>
 
       <ArtworkCard
-        item={FEATURED_DISCOVER_CARD}
+        item={featuredCard}
         variant="featured"
-        onSelect={onSelectArtwork}
+        onSelect={(item) =>
+          onSelectArtwork({ ...item, id: item.id.split('__')[0] })
+        }
       />
 
       <div className="relative flex items-center justify-between pt-1">
         <h1 className="text-base font-bold text-[#4273B8]">
-          {selectedFilter === 'limpar' ? 'Título' : selectedFilter}
+          {selectedFilter === 'limpar' ? 'Categorias' : selectedFilter}
         </h1>
 
         <button
@@ -208,14 +256,27 @@ export function DiscoverScreen({
       </div>
 
       <div className="flex flex-col gap-5">
-        {visibleSections.map((section) => (
-          <ArtworkCarouselRow
-            key={section.id}
-            title={section.title}
-            items={section.cards}
-            onSelectCard={onSelectArtwork}
-          />
-        ))}
+        {visibleSections.map((section) => {
+          const sectionCards: ArtworkCardItem[] =
+            dbArtworks.length > 0
+              ? shuffleArtworks(dbArtworks)
+                  .slice(0, 6)
+                  .map((work, idx) =>
+                    mapDbArtworkToCard(work, `${section.id}-${idx}`)
+                  )
+              : section.cards;
+
+          return (
+            <ArtworkCarouselRow
+              key={section.id}
+              title={section.title}
+              items={sectionCards}
+              onSelectCard={(item) =>
+                onSelectArtwork({ ...item, id: item.id.split('__')[0] })
+              }
+            />
+          );
+        })}
       </div>
 
       <div className="pt-4 flex justify-center">

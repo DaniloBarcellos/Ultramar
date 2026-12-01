@@ -412,6 +412,193 @@ app.post('/api/posts-24h/:postId/comments/:commentId/reaction', async (req, res)
   }
 });
 
+app.get('/api/users', async (_req, res) => {
+  try {
+    const usersTable = db.table('users');
+    const allUsers = await usersTable.find({}).toArray();
+    const serialized = allUsers
+      .map(serializeUser)
+      .filter(Boolean)
+      .sort((a: any, b: any) => a.name.localeCompare(b.name));
+    res.json(serialized);
+  } catch (error: any) {
+    console.error('Erro ao listar usuários:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/users/:followerId/follow-status/:targetId', async (req, res) => {
+  try {
+    const { followerId, targetId } = req.params;
+    const followsTable = db.table('user_follows');
+    const usersTable = db.table('users');
+
+    const relation = await followsTable.findOne({
+      follower_id: followerId,
+      followed_id: targetId,
+    });
+
+    const targetUser = await usersTable.findOne({ user_id: targetId });
+    const serializedTarget = serializeUser(targetUser);
+    const followersCount = Number(
+      serializedTarget?.stats_summary?.followers ?? 0
+    );
+
+    res.json({
+      isFollowing: Boolean(relation),
+      followersCount,
+    });
+  } catch (error: any) {
+    console.error('Erro ao verificar status de seguidor:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/users/:followerId/follow', async (req, res) => {
+  try {
+    const { followerId } = req.params;
+    const targetId = String(req.body.targetId ?? '');
+
+    if (!targetId || followerId === targetId) {
+      return res.status(400).json({ error: 'Operação inválida.' });
+    }
+
+    const followsTable = db.table('user_follows');
+    const usersTable = db.table('users');
+
+    const existing = await followsTable.findOne({
+      follower_id: followerId,
+      followed_id: targetId,
+    });
+
+    const targetUser = await usersTable.findOne({ user_id: targetId });
+    const serializedTarget = serializeUser(targetUser);
+    const currentStats = serializedTarget?.stats_summary ?? {};
+    const currentFollowers = Number(currentStats.followers ?? 0);
+
+    let isFollowing = false;
+    let nextFollowers = currentFollowers;
+
+    if (existing) {
+      await followsTable.deleteOne({
+        follower_id: followerId,
+        followed_id: targetId,
+      });
+      isFollowing = false;
+      nextFollowers = Math.max(0, currentFollowers - 1);
+    } else {
+      await followsTable.insertOne({
+        follower_id: followerId,
+        followed_id: targetId,
+        created_at: new Date().toISOString(),
+      });
+      isFollowing = true;
+      nextFollowers = currentFollowers + 1;
+    }
+
+    if (targetUser) {
+      await usersTable.updateOne(
+        { user_id: targetId },
+        {
+          $set: {
+            stats_summary: {
+              ...currentStats,
+              followers: nextFollowers,
+            },
+          },
+        }
+      );
+    }
+
+    res.json({ isFollowing, followersCount: nextFollowers });
+  } catch (error: any) {
+    console.error('Erro ao alternar seguidor:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/users/:userId/feed', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const followsTable = db.table('user_follows');
+    const usersTable = db.table('users');
+    const artworksTable = db.table('artworks');
+
+    const relations = await followsTable.find({ follower_id: userId }).toArray();
+    if (relations.length === 0) {
+      return res.json([]);
+    }
+
+    const allUsers = await usersTable.find({}).toArray();
+    const usersMap = new Map<string, any>();
+    for (const u of allUsers) {
+      const serialized = serializeUser(u);
+      if (serialized) usersMap.set(serialized.user_id, serialized);
+    }
+
+    const allArtworks = await artworksTable.find({}).toArray();
+
+    const sections = [];
+    for (const rel of relations) {
+      const followedId = String(rel.followed_id);
+      const artist = usersMap.get(followedId);
+      if (!artist) continue;
+
+      // Exibe seções para artistas (tipo 2) e domínio público (tipo 3)
+      if (artist.account_type !== 2 && artist.account_type !== 3) continue;
+
+      const latestArtworks = allArtworks
+        .filter((art: any) => String(art.artist_id) === followedId)
+        .sort((a: any, b: any) => {
+          const timeA = a.created_at ? new Date(String(a.created_at)).getTime() : 0;
+          const timeB = b.created_at ? new Date(String(b.created_at)).getTime() : 0;
+          return timeB - timeA;
+        })
+        .slice(0, 5)
+        .map((art: any) => ({
+          id: String(art.art_id),
+          title: String(art.title ?? 'Sem título'),
+          colorHex: '#2A2D34',
+          rating: art.rating_avg !== undefined ? Number(art.rating_avg) : 4.5,
+          imageUrl: Array.isArray(art.url_images) ? art.url_images[0] : undefined,
+          isBlurred: Boolean(art.is_sensitive),
+        }));
+
+      sections.push({
+        artist,
+        artworks: latestArtworks,
+      });
+    }
+
+    res.json(sections);
+  } catch (error: any) {
+    console.error('Erro ao carregar feed de seguidos:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/artworks', async (_req, res) => {
+  try {
+    const artworksTable = db.table('artworks');
+    const allArtworks = await artworksTable.find({}).toArray();
+
+    const formatted = allArtworks.map((art: any) => ({
+      art_id: String(art.art_id),
+      artist_id: String(art.artist_id ?? ''),
+      title: String(art.title ?? 'Sem título'),
+      images: Array.isArray(art.url_images) ? art.url_images.map(String) : [],
+      is_sensitive: Boolean(art.is_sensitive),
+      rating_avg: art.rating_avg !== undefined ? Number(art.rating_avg) : 4.5,
+      created_at: art.created_at ? String(art.created_at) : '',
+    }));
+
+    res.json(formatted);
+  } catch (error: any) {
+    console.error('Erro ao listar artes:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 const port = Number(process.env.PORT) || 3001;
 // Sem login, a API só atende este computador.
 app.listen(port, '127.0.0.1', () => {

@@ -1,12 +1,17 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
+import { ArtworkCarouselRow } from '../components/ArtworkCarouselRow';
 import { BottomNavBar, type AppTab } from '../components/BottomNavBar';
 import { ArtistProfileScreen } from './ArtistProfileScreen';
 import { ArtworkDetailScreen } from './ArtworkDetailScreen';
 import { DiscoverScreen } from './DiscoverScreen';
 import { ProfileScreen } from './ProfileScreen';
 import { SettingsScreen } from './SettingsScreen';
-import { type DbUserAccount } from '../services/api';
+import {
+  fetchFollowingFeed,
+  type DbUserAccount,
+  type FollowedArtistFeedSection,
+} from '../services/api';
 
 export type AccountRole = 'common' | 'artist';
 
@@ -27,7 +32,7 @@ export function MainAppShell({
   isGuest,
   isDarkTheme,
   onToggleDarkTheme,
-  onLogout
+  onLogout,
 }: MainAppShellProps) {
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
   const [selectedArtwork, setSelectedArtwork] =
@@ -35,11 +40,50 @@ export function MainAppShell({
   const [viewedArtist, setViewedArtist] = useState<DbUserAccount | null>(null);
   const [isViewingArtworkOwner, setIsViewingArtworkOwner] =
     useState<boolean>(false);
+
+  const [feedSections, setFeedSections] = useState<FollowedArtistFeedSection[]>(
+    []
+  );
+  const [isLoadingFeed, setIsLoadingFeed] = useState<boolean>(false);
+
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const currentUserName =
     currentUser?.name ||
     (accountRole === 'artist' ? 'João Ferreira' : 'Letícia Lima Soares');
+
+  const shouldBlurSensitive = currentUser?.blur_content ?? true;
+
+  // Atualiza o feed de artistas seguidos sempre que a Home estiver visível
+  useEffect(() => {
+    if (activeTab !== 'feed' || viewedArtist || isViewingArtworkOwner) {
+      return;
+    }
+
+    if (!currentUser?.user_id) {
+      setFeedSections([]);
+      return;
+    }
+
+    let isActive = true;
+    setIsLoadingFeed(true);
+
+    fetchFollowingFeed(currentUser.user_id)
+      .then((sections) => {
+        if (isActive) setFeedSections(sections);
+      })
+      .catch((err) => {
+        console.error('Erro ao carregar feed:', err);
+        if (isActive) setFeedSections([]);
+      })
+      .finally(() => {
+        if (isActive) setIsLoadingFeed(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [activeTab, viewedArtist, isViewingArtworkOwner, currentUser?.user_id]);
 
   const handleSelectArtistFromDiscover = (artist: DbUserAccount): void => {
     if (currentUser && artist.user_id === currentUser.user_id) {
@@ -99,20 +143,56 @@ export function MainAppShell({
 
     switch (activeTab) {
       case 'feed':
-        return (
-          <div className="flex-1 flex flex-col">
-            <div className="space-y-1">
-              <h1 className="text-base font-bold text-[#4273B8]">
-                Você ainda não segue ninguém... :/
-              </h1>
-              <button
-                type="button"
-                onClick={() => setActiveTab('discover')}
-                className="text-left text-sm text-[#4273B8]/90 hover:text-[#467DD1] underline-offset-2 hover:underline transition-colors cursor-pointer"
-              >
-                Clique no ícone para conhecer novas artes!
-              </button>
+        if (isLoadingFeed && feedSections.length === 0) {
+          return (
+            <div className="flex-1 flex flex-col">
+              <p className="text-xs text-[#4273B8]/70">
+                Carregando atualizações dos artistas seguidos...
+              </p>
             </div>
+          );
+        }
+
+        if (feedSections.length === 0) {
+          return (
+            <div className="flex-1 flex flex-col">
+              <div className="space-y-1">
+                <h1 className="text-base font-bold text-[#4273B8]">
+                  Você ainda não segue ninguém... :/
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('discover')}
+                  className="text-left text-sm text-[#4273B8]/90 hover:text-[#467DD1] underline-offset-2 hover:underline transition-colors cursor-pointer"
+                >
+                  Clique no ícone para conhecer novas artes!
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="w-full flex flex-col gap-5 pb-4">
+            {feedSections.map((section) => {
+              const items: ArtworkCardItem[] = section.artworks
+                .slice(0, 5)
+                .map((art) => ({
+                  ...art,
+                  isBlurred: Boolean(art.isBlurred) && shouldBlurSensitive,
+                }));
+
+              return (
+                <ArtworkCarouselRow
+                  key={section.artist.user_id}
+                  title={section.artist.name}
+                  items={items}
+                  onTitleClick={() => setViewedArtist(section.artist)}
+                  onSelectCard={setSelectedArtwork}
+                  emptyMessage="Este artista ainda não publicou artes."
+                />
+              );
+            })}
           </div>
         );
 
@@ -120,6 +200,7 @@ export function MainAppShell({
         return (
           <DiscoverScreen
             scrollContainerRef={mainScrollRef}
+            blurContent={shouldBlurSensitive}
             onSelectArtwork={setSelectedArtwork}
             onSelectArtist={handleSelectArtistFromDiscover}
           />
