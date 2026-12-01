@@ -35,6 +35,12 @@ export interface FollowedArtistFeedSection {
     rating?: number;
     imageUrl?: string;
     isBlurred?: boolean;
+    details?: {
+      images: string[];
+      subtitle: string;
+      description: string;
+      artistName: string;
+    };
   }[];
 }
 

@@ -78,6 +78,42 @@ export async function rateArtwork(
   }
 }
 
+export async function fetchIsFavorited(
+  artId: string,
+  userId: string
+): Promise<boolean> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/users/${userId}/favorites/${artId}`
+  );
+  if (!response.ok) {
+    throw new Error('Falha ao carregar o favorito.');
+  }
+  const { favorited } = (await response.json()) as { favorited: boolean };
+  return favorited;
+}
+
+export async function setArtworkFavorited(
+  artId: string,
+  userId: string,
+  favorited: boolean
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/users/${userId}/favorites/${artId}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ favorited })
+    }
+  );
+  if (!response.ok) {
+    throw new Error(
+      response.status === 403
+        ? 'Só contas comuns podem favoritar.'
+        : 'Não foi possível salvar o favorito.'
+    );
+  }
+}
+
 export async function publishArtwork(
   artistId: string,
   artwork: NewArtwork,

@@ -17,6 +17,7 @@ const MAX_TITLE = 35;
 const MAX_DESCRIPTION = 400;
 const MAX_CATEGORIES = 5;
 const MAX_LABEL = 40;
+const COMMON_TYPE = 1;
 const ARTIST_TYPE = 2;
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -76,7 +77,7 @@ async function readImages(form: FormData): Promise<Uint8Array[]> {
   return images;
 }
 
-function serializeArtwork(row: Record<string, unknown>) {
+export function serializeArtwork(row: Record<string, unknown>) {
   const createdAt = new Date(String(row.created_at));
   return {
     art_id: String(row.art_id),
@@ -307,6 +308,97 @@ export function createArtworksRouter(db: Db): Router {
       );
 
       res.json({ rating, rating_avg: average, rating_count: all.length });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get('/api/users/:userId/favorites', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      if (!UUID.test(userId)) throw new HttpError(400, 'Usuário inválido.');
+
+      const links = await db
+        .table('user_favorites')
+        .find({ user_id: userId })
+        .toArray();
+      links.sort(
+        (a, b) =>
+          new Date(String(b.favorited_at)).getTime() -
+          new Date(String(a.favorited_at)).getTime()
+      );
+
+      const favorites = await Promise.all(
+        links.map(async (link) => {
+          const row = await db
+            .table('artworks')
+            .findOne({ art_id: String(link.art_id) });
+          if (!row) return null;
+          const artist = await db
+            .table('users')
+            .findOne({ user_id: String(row.artist_id) });
+          return {
+            ...serializeArtwork(row),
+            artist_name: String(artist?.name ?? ''),
+          };
+        })
+      );
+      res.json(favorites.filter(Boolean));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get('/api/users/:userId/favorites/:artId', async (req, res) => {
+    try {
+      const { userId, artId } = req.params;
+      if (!UUID.test(userId) || !UUID.test(artId)) {
+        throw new HttpError(400, 'Dados inválidos.');
+      }
+      const link = await db
+        .table('user_favorites')
+        .findOne({ user_id: userId, art_id: artId });
+      res.json({ favorited: Boolean(link) });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.put('/api/users/:userId/favorites/:artId', async (req, res) => {
+    try {
+      const { origin } = req.headers;
+      if (origin && !LOCAL_ORIGIN.test(origin)) {
+        throw new HttpError(403, 'Origem não permitida.');
+      }
+      const { userId, artId } = req.params;
+      const favorited: unknown = req.body?.favorited;
+      if (
+        !UUID.test(userId) ||
+        !UUID.test(artId) ||
+        typeof favorited !== 'boolean'
+      ) {
+        throw new HttpError(400, 'Dados inválidos.');
+      }
+
+      const user = await db.table('users').findOne({ user_id: userId });
+      if (!user || Number(user.account_type) !== COMMON_TYPE) {
+        throw new HttpError(403, 'Só contas comuns podem favoritar.');
+      }
+
+      const favorites = db.table('user_favorites');
+      if (favorited) {
+        if (!(await db.table('artworks').findOne({ art_id: artId }))) {
+          throw new HttpError(404, 'Obra não encontrada.');
+        }
+        await favorites.insertOne({
+          user_id: userId,
+          art_id: artId,
+          favorited_at: new Date().toISOString(),
+        });
+      } else {
+        await favorites.deleteOne({ user_id: userId, art_id: artId });
+      }
+      res.json({ favorited });
     } catch (error) {
       sendError(res, error);
     }

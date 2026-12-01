@@ -107,7 +107,15 @@ export function ProfileScreen({
           id: art.art_id,
           title: art.title,
           colorHex: '#2A2D34',
-          imageUrl: Array.isArray(art.url_images) ? art.url_images[0] : undefined,
+          rating: art.rating_avg,
+          imageUrl: art.images[0],
+          isBlurred: art.is_sensitive && currentUser.blur_content,
+          details: {
+            images: art.images,
+            subtitle: [art.tag, ...art.categories].filter(Boolean).join(' · '),
+            description: art.description,
+            artistName: art.artist_name,
+          },
         }));
         setFavoriteCards(mapped);
       })
@@ -433,7 +441,9 @@ export function ProfileScreen({
                     <img
                       src={card.imageUrl}
                       alt={card.title ?? 'Arte favoritada'}
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover ${
+                        card.isBlurred ? 'blur-lg scale-110' : ''
+                      }`}
                     />
                   )}
                 </button>

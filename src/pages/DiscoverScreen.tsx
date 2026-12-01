@@ -78,6 +78,13 @@ export function DiscoverScreen({
     rating: work.rating_avg,
     imageUrl: work.images[0],
     isBlurred: work.is_sensitive && blurContent,
+    details: {
+      images: work.images,
+      subtitle: [work.tag, ...work.categories].filter(Boolean).join(' · '),
+      description: work.description,
+      artistName:
+        artists.find((artist) => artist.user_id === work.artist_id)?.name ?? '',
+    },
   });
 
   // Card em destaque usa uma arte real aleatória se existir no banco
@@ -257,7 +264,7 @@ export function DiscoverScreen({
 
       <div className="flex flex-col gap-5">
         {visibleSections.map((section) => {
-          const sectionCards: ArtworkCardItem[] =
+          const sectionCards: readonly ArtworkCardItem[] =
             dbArtworks.length > 0
               ? shuffleArtworks(dbArtworks)
                   .slice(0, 6)
