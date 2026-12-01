@@ -1,0 +1,34 @@
+# Um serviço só: entrega as telas e a API. Os segredos são preenchidos no painel do Render.
+services:
+  - type: web
+    name: ultramar
+    runtime: node
+    plan: free
+    region: ohio
+    branch: main
+    autoDeploy: false
+    buildCommand: npm ci --include=dev && VITE_API_URL= npm run build && npm ci --include=dev --prefix backend
+    startCommand: cd backend && npx tsx src/server.ts
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: PUBLIC_MODE
+        value: "true"
+      - key: ASTRA_DB_KEYSPACE
+        value: default_keyspace
+      - key: ASTRA_DB_API_ENDPOINT
+        sync: false
+      - key: ASTRA_DB_APPLICATION_TOKEN
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_URL
+        sync: false
+      - key: ACCESS_CODE
+        sync: false
