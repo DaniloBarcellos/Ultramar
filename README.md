@@ -83,7 +83,103 @@ Encontramos algumas plataformas correlacionadas, mas nenhuma delas possui a mesm
 - Social Comics: plataforma brasileira para quadrinhos; a mais semelhante da Ultramar, custando 17,90; porém, não há muito espaço além dos quadrinhos, nem espaço para interações com autores. Além disso, os artistas recebem por página lida, assim como no Kindle Unlimited.
 
 ## Arquitetura do Sistema
-a descrever
+
+O Ultramar adota uma **arquitetura cliente-servidor em três camadas**: apresentação, aplicação e dados. O cliente é uma *Single Page Application* (SPA) que consome uma **API REST** em JSON. A API é um monólito que concentra as regras de negócio e é a única camada com acesso às credenciais do banco e do armazenamento de imagens.
+
+### Visão geral
+
+```mermaid
+flowchart LR
+    U[Usuário] --> F["Apresentação<br/>SPA em React"]
+    F -->|"HTTP / JSON"| B["Aplicação<br/>API REST em Express"]
+    B -->|Data API| D[("Dados<br/>Astra DB")]
+    B -->|API S3| R[("Imagens<br/>Cloudflare R2")]
+    R -->|URL pública| F
+```
+
+### Tecnologias
+
+| Camada | Tecnologia | Versão | Função |
+|---|---|---|---|
+| Apresentação | React | 19.3 | Construção da interface em componentes |
+| Apresentação | TypeScript | 6.0 | Tipagem estática do app |
+| Apresentação | Tailwind CSS | 4.3 | Estilização |
+| Apresentação | Vite | 8.4 | Servidor de desenvolvimento e build |
+| Aplicação | Node.js | 24 | Ambiente de execução da API |
+| Aplicação | Express | 5.3 | Rotas e middlewares da API REST |
+| Aplicação | TypeScript + tsx | 7.0 / 4.23 | Tipagem e execução do backend |
+| Dados | Astra DB (Apache Cassandra) | serviço gerenciado | Banco NoSQL distribuído |
+| Dados | astra-db-ts | 2.3 | Cliente da Data API do Astra |
+| Imagens | Cloudflare R2 | serviço gerenciado | Armazenamento de objetos |
+| Imagens | AWS SDK (client-s3) | 3.1181 | Comunicação com o R2 pela API compatível com S3 |
+| Qualidade | ESLint | 10.16 | Análise estática do código |
+| Versionamento | Git e GitHub | - | Branches e pull requests |
+
+### Organização do código
+
+| Caminho | Responsabilidade |
+|---|---|
+| `src/pages` | Telas do app |
+| `src/components` | Componentes reutilizáveis |
+| `src/services` | Comunicação com a API e tratamento de imagens |
+| `backend/src/server.ts` | Inicialização da API, usuários, seguidores, feed e Post 24h |
+| `backend/src/artworks.ts` | Publicação de obras, foto de perfil, avaliações e favoritos |
+| `backend/src/r2.ts` | Envio e remoção de imagens no R2 |
+| `backend/src/jpeg.ts` | Validação das imagens |
+| `backend/src/access.ts` | Código de acesso e limites do modo público |
+
+### Modelo de dados
+
+As tabelas são modeladas a partir das consultas, como recomenda o Cassandra. Nos relacionamentos, a chave composta impede registros duplicados.
+
+| Tabela | Chave primária | Conteúdo |
+|---|---|---|
+| `users` | `user_id` | Contas: 1 (comum), 2 (artista) e 3 (domínio público) |
+| `artworks` | `art_id` | Obras, com caminhos das imagens, categorias e média das notas |
+| `artwork_ratings` | `(artwork_id, user_id)` | Uma nota por usuário em cada obra |
+| `user_favorites` | `(user_id, art_id)` | Obras favoritadas |
+| `user_follows` | `(user_id, artist_id)` | Artistas seguidos |
+| `artist_posts_24h` | `artist_id` | Post de 24 horas ativo do artista |
+| `post_24h_comments` | `(post_id, comment_id)` | Comentários dos posts de 24 horas |
+
+As tabelas `artwork_reports` (denúncias) e `monetization` (tempo de visualização) já estão modeladas para as próximas etapas.
+
+### Fluxo de publicação de uma obra
+
+```mermaid
+sequenceDiagram
+    actor A as Artista
+    participant F as App
+    participant B as API
+    participant R as Cloudflare R2
+    participant D as Astra DB
+    A->>F: Escolhe imagens e dados da obra
+    F->>F: Redimensiona, converte em JPEG e remove metadados
+    F->>B: Envia a obra
+    B->>B: Valida dados e imagens
+    B->>D: Confere se a conta é de artista
+    B->>R: Grava as imagens
+    B->>D: Grava a obra
+    B-->>F: Confirma a publicação
+```
+
+Se a gravação falhar no meio do processo, a API tenta desfazer o que já foi enviado, para não deixar imagens ou registros órfãos.
+
+### Decisões de arquitetura
+
+- **Imagens fora do banco:** o Astra guarda só o caminho das obras, e o R2 entrega os arquivos direto ao navegador, o que alivia a API e o banco.
+- **Credenciais só no servidor:** o navegador nunca recebe as chaves do Astra nem do R2.
+- **Validação nas duas pontas:** o app prepara a imagem, e a API confere de novo formato, dimensões e tamanho (até 5 MB por imagem e 15 por obra).
+- **Privacidade:** os metadados EXIF, que podem conter a localização da foto, são removidos no app e recusados pela API.
+- **Média calculada na escrita:** a nota média é recalculada a cada avaliação e salva na obra, o que torna a leitura mais rápida.
+
+### Implantação e segurança
+
+- **Desenvolvimento:** o Vite (porta 5173) e a API (porta 3001) rodam localmente, e a API só aceita conexões do próprio computador.
+- **Produção (preparada):** o `render.yaml` configura um único serviço no Render para entregar as telas e a API, com código de acesso, controle de origem e limite de requisições.
+- **Segredos:** ficam em variáveis de ambiente, fora do código.
+
+**Limitações atuais:** o protótipo usa perfis de demonstração e ainda não tem autenticação individual. O login e a autorização por usuário são pré-requisitos para a abertura ao público.
 
 ## Próximos Passos e Limitações
 - divulgação para artistas atuais usarem o app e para alcance do público.
