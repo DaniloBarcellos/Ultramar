@@ -4,7 +4,6 @@ import { ArtistShowcaseSection } from '../components/ArtistShowcaseSection';
 import { AvatarUploadModal } from '../components/AvatarUploadModal';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
 import {
-  ARTIST_COLLECTIONS,
   ARTIST_RECENT_WORKS,
 } from '../data/artist-profile-mock';
 import { fetchArtistArtworks, type ApiArtwork } from '../services/artworks';
@@ -510,16 +509,6 @@ export function ArtistProfileScreen({
           <div className="w-9" />
         )}
       </div>
-
-      <ArtistShowcaseSection
-        title="Coleções"
-        items={ARTIST_COLLECTIONS}
-        isDarkTheme={isDarkTheme}
-        isOwnerView={isOwnerView}
-        hasFilter={true}
-        layout="carousel"
-        onSelectArtwork={onSelectArtwork}
-      />
 
       {topRatedWorks.length > 0 && (
         <ArtistShowcaseSection
