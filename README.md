@@ -1,17 +1,17 @@
 # Ultramar
 Lista de conteúdos
-1. Acesse a Demo
-2. Resumo
-3. O Problema Detalhado - O Artista
-4. O Consumidor
-5. A Solução
-6. Impacto Financeiro
-7. Impacto Cultural
-8. Concorrentes
-9. Arquitetura do Sistema
-10. Próximos Passos e Limitações
-11. Conclusão
-12. Como Rodar em seu Computador
+1. [Acesse a Demo](#acesse-a-demo)
+2. [Resumo](#resumo)
+3. [O Problema Detalhado - O Artista](#o-problema-detalhado---o-artista)
+4. [O Consumidor](#o-consumidor)
+5. [A Solução](#a-solução)
+6. [Impacto Financeiro](#impacto-financeiro)
+7. [Impacto Cultural](#impacto-cultural)
+8. [Concorrentes](#concorrentes)
+9. [Arquitetura do Sistema](#arquitetura-do-sistema)
+10. [Próximos Passos e Limitações](#próximos-passos-e-limitações)
+11. [Conclusão](#conclusão)
+12. [Como Rodar em seu Computador](#como-rodar-em-seu-computador)
 
 ## Acesse a Demo 
 O link para acessar a demo é esse: 
@@ -97,6 +97,66 @@ Ultramar une o acesso a artes em um plano de assinatura e usabilidade parecidas 
 Ultramar, arte no seu bolso.
 
 ## Como Rodar em seu Computador
+
+**Você vai precisar de:** [Node.js](https://nodejs.org) (usamos a versão 24), Git e as chaves do Astra DB e do Cloudflare R2. As chaves não ficam no repositório: peça à equipe.
+
+### 1. Baixe e instale
+
+```bash
+git clone https://github.com/DaniloBarcellos/Ultramar.git
+cd Ultramar
+npm install
+cd backend
+npm install
+```
+
+### 2. Configure as chaves
+
+Crie dois arquivos dentro da pasta `backend`. Nunca envie esses arquivos ao Git.
+
+`backend/.env` (banco de dados):
+
+```env
+ASTRA_DB_API_ENDPOINT=
+ASTRA_DB_APPLICATION_TOKEN=
+ASTRA_DB_KEYSPACE=default_keyspace
+PORT=3001
+```
+
+`backend/.env.r2.local` (imagens):
+
+```env
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET=
+R2_PUBLIC_URL=
+```
+
+### 3. Inicie o backend
+
+Em um terminal, na pasta `backend`:
+
+```bash
+npx tsx src/server.ts
+```
+
+### 4. Inicie o app
+
+Em outro terminal, na pasta principal do projeto:
+
+```bash
+npm run dev
+```
+
+### 5. Use o app
+
+Abra http://localhost:5173, clique em **Entrar e escolher um perfil** e selecione uma conta:
+
+- **Comum** (Lucas ou Marina): descobre, avalia, favorita e segue artistas.
+- **Artista** (Clara ou Rafael): publica artes e gerencia o perfil.
+
+O backend só atende o próprio computador, então o app precisa ser aberto na mesma máquina.
 
 # React + TypeScript + Vite
 

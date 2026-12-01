@@ -31,20 +31,20 @@ export function GuestAccountSelectScreen({
           ← Voltar
         </button>
         <span className="text-xs uppercase tracking-wider text-white/50">
-          Contas de Acesso
+          Perfis de demonstração
         </span>
       </div>
 
       <div className="mb-5">
-        <h1 className="text-xl font-bold">Entrar sem conta</h1>
+        <h1 className="text-xl font-bold">Como você quer explorar?</h1>
         <p className="text-xs text-white/60 mt-1">
-          Selecione um dos 4 perfis cadastrados no banco de dados para testar o app.
+          Toque em um perfil para entrar. Não precisa de senha.
         </p>
       </div>
 
       {loading && (
         <div className="flex-1 flex items-center justify-center text-sm text-white/60">
-          Carregando perfis do Astra DB...
+          Carregando perfis...
         </div>
       )}
 
@@ -79,7 +79,9 @@ export function GuestAccountSelectScreen({
                   <div>
                     <p className="font-semibold text-sm text-white">{acc.name}</p>
                     <p className="text-xs text-white/60">
-                      {isArtist ? 'Artista' : 'Usuário Comum'}
+                      {isArtist
+                        ? 'Publique suas artes'
+                        : 'Descubra, avalie e favorite artes'}
                     </p>
                   </div>
                 </div>

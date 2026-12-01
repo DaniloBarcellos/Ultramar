@@ -14,13 +14,6 @@ export function App() {
   const [isGuestSession, setIsGuestSession] = useState<boolean>(false);
   const [isDarkTheme, setIsDarkTheme] = useState<boolean>(true);
 
-  const handleGoogleLogin = (): void => {
-    setCurrentUser(null);
-    setAccountRole('common');
-    setIsGuestSession(false);
-    setAuthStep('authenticated');
-  };
-
   const handleOpenGuestSelect = (): void => {
     setAuthStep('guest-select');
   };
@@ -56,10 +49,7 @@ export function App() {
       isDarkTheme={isDarkTheme}
     >
       {authStep === 'welcome' && (
-        <WelcomeScreen
-          onGoogleLogin={handleGoogleLogin}
-          onGuestLogin={handleOpenGuestSelect}
-        />
+        <WelcomeScreen onGuestLogin={handleOpenGuestSelect} />
       )}
 
       {authStep === 'guest-select' && (
