@@ -119,31 +119,6 @@ app.patch('/api/users/:id', async (req, res) => {
   }
 });
 
-app.get('/api/users/:id/favorites', async (req, res) => {
-  try {
-    const favoritesTable = db.table('user_favorites');
-    const artworksTable = db.table('artworks');
-
-    const favLinks = await favoritesTable
-      .find({ user_id: req.params.id })
-      .toArray();
-
-    if (favLinks.length === 0) {
-      return res.json([]);
-    }
-
-    const artIds = favLinks.map((item: any) => item.art_id);
-    const artworks = await artworksTable
-      .find({ art_id: { $in: artIds } })
-      .toArray();
-
-    res.json(artworks);
-  } catch (error: any) {
-    console.error('Erro ao buscar favoritos:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
 function serializeUser(user: any) {
   if (!user) return null;
 

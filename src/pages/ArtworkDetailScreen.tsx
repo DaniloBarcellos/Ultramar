@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ArtworkCardItem } from '../components/ArtworkCard';
 import { ReportArtworkModal } from '../components/ReportArtworkModal';
-import { fetchMyRating, rateArtwork } from '../services/artworks';
+import {
+  fetchIsFavorited,
+  fetchMyRating,
+  rateArtwork,
+  setArtworkFavorited
+} from '../services/artworks';
 
 interface ArtworkDetailScreenProps {
   artwork: ArtworkCardItem;
@@ -48,6 +53,8 @@ export function ArtworkDetailScreen({
   const [isSavingRating, setIsSavingRating] = useState<boolean>(false);
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [isFavorited, setIsFavorited] = useState<boolean>(false);
+  const [isSavingFavorite, setIsSavingFavorite] = useState<boolean>(false);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [selectedReportReason, setSelectedReportReason] = useState<
     string | null
@@ -99,6 +106,11 @@ export function ArtworkDetailScreen({
         if (isCurrent) setRating((prev) => prev || saved);
       })
       .catch((err) => console.error(err));
+    fetchIsFavorited(ratedArtId, currentUserId)
+      .then((saved) => {
+        if (isCurrent) setIsFavorited((prev) => prev || saved);
+      })
+      .catch((err) => console.error(err));
 
     return () => {
       isCurrent = false;
@@ -127,6 +139,35 @@ export function ArtworkDetailScreen({
       setRatingError('Não foi possível salvar a nota. Tente de novo.');
     } finally {
       setIsSavingRating(false);
+    }
+  };
+
+  const handleToggleFavorite = async (): Promise<void> => {
+    if (!ratedArtId) {
+      setIsFavorited((prev) => !prev);
+      return;
+    }
+    if (!currentUserId) {
+      setFavoriteError('Entre com uma conta para favoritar.');
+      return;
+    }
+    if (isSavingFavorite) return;
+
+    const next = !isFavorited;
+    setIsFavorited(next);
+    setFavoriteError(null);
+    setIsSavingFavorite(true);
+    try {
+      await setArtworkFavorited(ratedArtId, currentUserId, next);
+    } catch (error) {
+      setIsFavorited(!next);
+      setFavoriteError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível salvar o favorito.'
+      );
+    } finally {
+      setIsSavingFavorite(false);
     }
   };
 
@@ -334,7 +375,7 @@ export function ArtworkDetailScreen({
 
             <button
               type="button"
-              onClick={() => setIsFavorited((prev) => !prev)}
+              onClick={() => void handleToggleFavorite()}
               aria-label="Favoritar arte"
               aria-pressed={isFavorited}
               className="w-10 h-10 rounded-xl border border-[#467DD1] flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
@@ -352,6 +393,12 @@ export function ArtworkDetailScreen({
               </svg>
             </button>
           </div>
+
+          {favoriteError && (
+            <p role="alert" className="text-xs text-[#EF4444] text-center">
+              {favoriteError}
+            </p>
+          )}
 
           {ratingError && (
             <p role="alert" className="text-xs text-[#EF4444] text-center">
