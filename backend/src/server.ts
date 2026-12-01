@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { db } from './db';
 import { randomUUID } from 'node:crypto';
 import { DataAPIClient } from '@datastax/astra-db-ts';
-import { createArtworksRouter } from './artworks';
+import { createArtworksRouter, serializeArtwork } from './artworks';
 
 const app = express();
 app.set('json replacer', (_key: string, value: unknown) =>
@@ -383,6 +383,192 @@ app.post('/api/posts-24h/:postId/comments/:commentId/reaction', async (req, res)
     res.json(updated);
   } catch (error: any) {
     console.error('Erro ao reagir ao comentário:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/users', async (_req, res) => {
+  try {
+    const usersTable = db.table('users');
+    const allUsers = await usersTable.find({}).toArray();
+    const serialized = allUsers
+      .map(serializeUser)
+      .filter(Boolean)
+      .sort((a: any, b: any) => a.name.localeCompare(b.name));
+    res.json(serialized);
+  } catch (error: any) {
+    console.error('Erro ao listar usuários:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/users/:followerId/follow-status/:targetId', async (req, res) => {
+  try {
+    const { followerId, targetId } = req.params;
+    const followsTable = db.table('user_follows');
+    const usersTable = db.table('users');
+
+    const relation = await followsTable.findOne({
+      user_id: followerId,
+      artist_id: targetId,
+    });
+
+    const targetUser = await usersTable.findOne({ user_id: targetId });
+    const serializedTarget = serializeUser(targetUser);
+    const followersCount = Number(
+      serializedTarget?.stats_summary?.followers ?? 0
+    );
+
+    res.json({
+      isFollowing: Boolean(relation),
+      followersCount,
+    });
+  } catch (error: any) {
+    console.error('Erro ao verificar status de seguidor:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/users/:followerId/follow', async (req, res) => {
+  try {
+    const { followerId } = req.params;
+    const targetId = String(req.body.targetId ?? '');
+
+    if (!targetId || followerId === targetId) {
+      return res.status(400).json({ error: 'Operação inválida.' });
+    }
+
+    const followsTable = db.table('user_follows');
+    const usersTable = db.table('users');
+
+    const existing = await followsTable.findOne({
+      user_id: followerId,
+      artist_id: targetId,
+    });
+
+    const targetUser = await usersTable.findOne({ user_id: targetId });
+    const serializedTarget = serializeUser(targetUser);
+    const currentStats = serializedTarget?.stats_summary ?? {};
+    const currentFollowers = Number(currentStats.followers ?? 0);
+
+    let isFollowing = false;
+    let nextFollowers = currentFollowers;
+
+    if (existing) {
+      await followsTable.deleteOne({
+        user_id: followerId,
+        artist_id: targetId,
+      });
+      isFollowing = false;
+      nextFollowers = Math.max(0, currentFollowers - 1);
+    } else {
+      await followsTable.insertOne({
+        user_id: followerId,
+        artist_id: targetId,
+        followed_at: new Date().toISOString(),
+      });
+      isFollowing = true;
+      nextFollowers = currentFollowers + 1;
+    }
+
+    if (targetUser) {
+      await usersTable.updateOne(
+        { user_id: targetId },
+        {
+          $set: {
+            stats_summary: {
+              ...currentStats,
+              followers: nextFollowers,
+            },
+          },
+        }
+      );
+    }
+
+    res.json({ isFollowing, followersCount: nextFollowers });
+  } catch (error: any) {
+    console.error('Erro ao alternar seguidor:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/users/:userId/feed', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const followsTable = db.table('user_follows');
+    const usersTable = db.table('users');
+    const artworksTable = db.table('artworks');
+
+    const relations = await followsTable.find({ user_id: userId }).toArray();
+    if (relations.length === 0) {
+      return res.json([]);
+    }
+
+    const allUsers = await usersTable.find({}).toArray();
+    const usersMap = new Map<string, any>();
+    for (const u of allUsers) {
+      const serialized = serializeUser(u);
+      if (serialized) usersMap.set(serialized.user_id, serialized);
+    }
+
+    const allArtworks = await artworksTable.find({}).toArray();
+
+    const sections = [];
+    for (const rel of relations) {
+      const followedId = String(rel.artist_id);
+      const artist = usersMap.get(followedId);
+      if (!artist) continue;
+
+      // Exibe seções para artistas (tipo 2) e domínio público (tipo 3)
+      if (artist.account_type !== 2 && artist.account_type !== 3) continue;
+
+      const latestArtworks = allArtworks
+        .filter((art: any) => String(art.artist_id) === followedId)
+        .sort((a: any, b: any) => {
+          const timeA = a.created_at ? new Date(String(a.created_at)).getTime() : 0;
+          const timeB = b.created_at ? new Date(String(b.created_at)).getTime() : 0;
+          return timeB - timeA;
+        })
+        .slice(0, 5)
+        .map((art: any) => {
+          const work = serializeArtwork(art);
+          return {
+            id: work.art_id,
+            title: work.title,
+            colorHex: '#2A2D34',
+            rating: work.rating_avg,
+            imageUrl: work.images[0],
+            isBlurred: work.is_sensitive,
+            details: {
+              images: work.images,
+              subtitle: [work.tag, ...work.categories].filter(Boolean).join(' · '),
+              description: work.description,
+              artistName: artist.name,
+            },
+          };
+        });
+
+      sections.push({
+        artist,
+        artworks: latestArtworks,
+      });
+    }
+
+    res.json(sections);
+  } catch (error: any) {
+    console.error('Erro ao carregar feed de seguidos:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/artworks', async (_req, res) => {
+  try {
+    const artworksTable = db.table('artworks');
+    const allArtworks = await artworksTable.find({}).toArray();
+
+    res.json(allArtworks.map(serializeArtwork));
+  } catch (error: any) {
+    console.error('Erro ao listar artes:', error);
     res.status(500).json({ error: error.message });
   }
 });

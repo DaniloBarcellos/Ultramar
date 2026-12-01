@@ -26,6 +26,14 @@ export interface NewArtwork {
 
 const MAX_SIDE = 2000;
 
+export async function fetchAllArtworks(): Promise<ApiArtwork[]> {
+  const response = await fetch(`${API_BASE_URL}/api/artworks`);
+  if (!response.ok) {
+    throw new Error('Falha ao carregar as obras do Discover.');
+  }
+  return response.json();
+}
+
 export async function fetchArtistArtworks(
   artistId: string
 ): Promise<ApiArtwork[]> {

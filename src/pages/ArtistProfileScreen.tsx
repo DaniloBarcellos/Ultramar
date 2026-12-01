@@ -8,7 +8,7 @@ import {
   ARTIST_RECENT_WORKS,
 } from '../data/artist-profile-mock';
 import { fetchArtistArtworks, type ApiArtwork } from '../services/artworks';
-import { updateUserProfile, type DbUserAccount } from '../services/api';
+import { fetchFollowStatus, toggleFollowUser, updateUserProfile, type DbUserAccount } from '../services/api';
 import { ArtistAnalyticsScreen } from './ArtistAnalyticsScreen';
 import { NewArtworkScreen } from './NewArtworkScreen';
 import { Post24Screen, type Post24Data } from './Post24Screen';
@@ -91,6 +91,24 @@ export function ArtistProfileScreen({
     setAvatarUrl(currentUser?.avatar_url || null);
     setFollowersCount(currentUser?.stats_summary?.followers ?? 0);
   }, [currentUser, currentUserName]);
+
+  useEffect(() => {
+  if (
+    isOwnerView ||
+    !loggedInUser?.user_id ||
+    !currentUser?.user_id ||
+    loggedInUser.user_id === currentUser.user_id
+  ) {
+    return;
+  }
+
+  fetchFollowStatus(loggedInUser.user_id, currentUser.user_id)
+    .then((status) => {
+      setIsFollowing(status.isFollowing);
+      setFollowersCount(status.followersCount);
+    })
+    .catch((err) => console.error(err));
+    }, [isOwnerView, loggedInUser?.user_id, currentUser?.user_id]);
 
   useEffect(() => {
     if (!artistId) return;
@@ -223,10 +241,20 @@ export function ArtistProfileScreen({
     }
   };
 
-  const handleToggleFollow = (): void => {
-    setIsFollowing(!isFollowing);
-    setFollowersCount((count) => (isFollowing ? count - 1 : count + 1));
-  };
+  const handleToggleFollow = async (): Promise<void> => {
+  if (!loggedInUser?.user_id || !currentUser?.user_id) return;
+
+  try {
+    const result = await toggleFollowUser(
+      loggedInUser.user_id,
+      currentUser.user_id
+    );
+    setIsFollowing(result.isFollowing);
+    setFollowersCount(result.followersCount);
+  } catch (err) {
+    console.error(err);
+  }
+  };  
 
   if (activeSubPage === 'post-24') {
     return (
@@ -422,7 +450,7 @@ export function ArtistProfileScreen({
             {!isOwnerView && (
               <button
                 type="button"
-                onClick={handleToggleFollow}
+                onClick={() => void handleToggleFollow()}
                 className={`px-4 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
                   isFollowing
                     ? 'bg-[#4273B8] border-[#4273B8] text-[#E9E8FF]'

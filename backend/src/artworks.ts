@@ -77,7 +77,7 @@ async function readImages(form: FormData): Promise<Uint8Array[]> {
   return images;
 }
 
-function serializeArtwork(row: Record<string, unknown>) {
+export function serializeArtwork(row: Record<string, unknown>) {
   const createdAt = new Date(String(row.created_at));
   return {
     art_id: String(row.art_id),

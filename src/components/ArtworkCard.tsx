@@ -47,13 +47,21 @@ export function ArtworkCard({
       style={{ backgroundColor: item.colorHex }}
       className={`relative ${dimensionsClass} border border-[#E9E8FF]/15 hover:border-[#467DD1] active:scale-[0.98] transition-all cursor-pointer shadow-sm overflow-hidden`}
     >
-      <span 
+      {item.imageUrl && (
+        <img
+          src={item.imageUrl}
+          alt={item.title ?? 'Obra de arte'}
+          className={`w-full h-full object-cover ${item.isBlurred ? 'blur-md scale-105' : ''}`}
+        />
+      )}
+
+      <span
         style={{
-            WebkitTextStroke: '0.8px #000000'
-          }}
-          className="absolute bottom-2 left-1/2 -translate-x-1/2 text-white text-xs font-extrabold leading-none tracking-tight drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.95)]"
-        >
-          {formattedRating}
+          WebkitTextStroke: '0.8px #000000'
+        }}
+        className="absolute bottom-2 left-1/2 -translate-x-1/2 text-white text-xs font-extrabold leading-none tracking-tight drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.95)]"
+      >
+        {formattedRating}
       </span>
     </button>
   );
