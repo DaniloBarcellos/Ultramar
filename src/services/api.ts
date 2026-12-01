@@ -39,6 +39,7 @@ export interface FollowedArtistFeedSection {
       images: string[];
       subtitle: string;
       description: string;
+      artistId: string;
       artistName: string;
     };
   }[];
@@ -56,6 +57,14 @@ export async function fetchAllUsers(): Promise<DbUserAccount[]> {
   const response = await fetch(`${API_BASE_URL}/api/users`);
   if (!response.ok) {
     throw new Error('Falha ao carregar usuários.');
+  }
+  return response.json();
+}
+
+export async function fetchUser(userId: string): Promise<DbUserAccount> {
+  const response = await fetch(`${API_BASE_URL}/api/users/${userId}`);
+  if (!response.ok) {
+    throw new Error('Falha ao carregar o perfil.');
   }
   return response.json();
 }

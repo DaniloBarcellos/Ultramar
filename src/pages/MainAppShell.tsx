@@ -9,6 +9,7 @@ import { ProfileScreen } from './ProfileScreen';
 import { SettingsScreen } from './SettingsScreen';
 import {
   fetchFollowingFeed,
+  fetchUser,
   type DbUserAccount,
   type FollowedArtistFeedSection,
 } from '../services/api';
@@ -96,6 +97,23 @@ export function MainAppShell({
     }
   };
 
+  const handleOpenArtworkOwner = async (): Promise<void> => {
+    // As obras de exemplo não têm dono.
+    const ownerId = selectedArtwork?.details?.artistId;
+    if (!ownerId) return;
+
+    try {
+      const owner =
+        currentUser?.user_id === ownerId
+          ? currentUser
+          : await fetchUser(ownerId);
+      setSelectedArtwork(null);
+      handleSelectArtistFromDiscover(owner);
+    } catch (err) {
+      console.error('Erro ao abrir o perfil do artista:', err);
+    }
+  };
+
   if (selectedArtwork) {
     return (
       <ArtworkDetailScreen
@@ -103,10 +121,7 @@ export function MainAppShell({
         currentUserId={currentUser?.user_id}
         isDarkTheme={isDarkTheme}
         onBack={() => setSelectedArtwork(null)}
-        onOpenOwnerProfile={() => {
-          setSelectedArtwork(null);
-          setIsViewingArtworkOwner(true);
-        }}
+        onOpenOwnerProfile={() => void handleOpenArtworkOwner()}
       />
     );
   }

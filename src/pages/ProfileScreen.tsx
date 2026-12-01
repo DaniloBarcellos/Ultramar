@@ -81,6 +81,10 @@ export function ProfileScreen({
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
 
   const [favoriteCards, setFavoriteCards] = useState<ArtworkCardItem[]>([]);
+  const [categoriesByArtId, setCategoriesByArtId] = useState<
+    Record<string, string[]>
+  >({});
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isLoadingFavorites, setIsLoadingFavorites] = useState<boolean>(false);
 
   const initialName = currentUser?.name || 'Nome completo';
@@ -114,14 +118,36 @@ export function ProfileScreen({
             images: art.images,
             subtitle: [art.tag, ...art.categories].filter(Boolean).join(' · '),
             description: art.description,
+            artistId: art.artist_id,
             artistName: art.artist_name,
           },
         }));
         setFavoriteCards(mapped);
+        setCategoriesByArtId(
+          Object.fromEntries(
+            artworks.map((art) => [art.art_id, art.categories])
+          )
+        );
       })
       .catch(() => setFavoriteCards([]))
       .finally(() => setIsLoadingFavorites(false));
   }, [currentUser]);
+
+  // Só as categorias que existem entre as obras favoritadas.
+  const categoryOptions = [
+    ...new Set(favoriteCards.flatMap((card) => categoriesByArtId[card.id] ?? [])),
+  ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+  const activeCategory =
+    selectedCategory && categoryOptions.includes(selectedCategory)
+      ? selectedCategory
+      : null;
+
+  const visibleFavorites = activeCategory
+    ? favoriteCards.filter((card) =>
+        categoriesByArtId[card.id]?.includes(activeCategory)
+      )
+    : favoriteCards;
 
   const achievementsList = Array.isArray(currentUser?.achievements)
     ? currentUser.achievements
@@ -379,7 +405,12 @@ export function ProfileScreen({
 
       {activeSubTab === 'favorites' ? (
         <div className="flex flex-col gap-3">
-          <div className="relative flex justify-end">
+          <div className="relative flex items-center justify-end gap-2">
+            {activeCategory && (
+              <span className="text-xs font-medium text-[#4273B8]">
+                {activeCategory}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setIsFilterMenuOpen((prev) => !prev)}
@@ -402,13 +433,43 @@ export function ProfileScreen({
 
             {isFilterMenuOpen && (
               <div
-                className={`absolute right-0 top-8 z-30 w-44 rounded-2xl border p-3 shadow-xl text-xs ${
+                role="listbox"
+                aria-label="Categorias dos favoritos"
+                className={`absolute right-0 top-10 z-30 w-44 max-h-60 overflow-y-auto custom-scrollbar rounded-2xl border py-1.5 shadow-xl text-xs ${
                   isDarkTheme
                     ? 'bg-[#242426] border-[#E9E8FF]/20 text-[#E9E8FF]/70'
                     : 'bg-[#FFFFFF] border-[#1A1A1A]/20 text-[#1A1A1A]/70'
                 }`}
               >
-                Nenhuma classificação disponível ainda.
+                {categoryOptions.length === 0 ? (
+                  <p className="px-4 py-2">
+                    Nenhuma classificação disponível ainda.
+                  </p>
+                ) : (
+                  [null, ...categoryOptions].map((category) => {
+                    const isSelected = category === activeCategory;
+
+                    return (
+                      <button
+                        key={category ?? 'todas'}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => {
+                          setSelectedCategory(category);
+                          setIsFilterMenuOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#4273B8] text-[#E9E8FF] font-semibold'
+                            : 'hover:bg-[#467DD1]/15'
+                        }`}
+                      >
+                        {category ?? 'Todas'}
+                      </button>
+                    );
+                  })
+                )}
               </div>
             )}
           </div>
@@ -428,7 +489,7 @@ export function ProfileScreen({
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2">
-              {favoriteCards.map((card) => (
+              {visibleFavorites.map((card) => (
                 <button
                   key={card.id}
                   type="button"

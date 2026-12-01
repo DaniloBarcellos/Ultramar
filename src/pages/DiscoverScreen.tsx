@@ -82,6 +82,7 @@ export function DiscoverScreen({
       images: work.images,
       subtitle: [work.tag, ...work.categories].filter(Boolean).join(' · '),
       description: work.description,
+      artistId: work.artist_id,
       artistName:
         artists.find((artist) => artist.user_id === work.artist_id)?.name ?? '',
     },

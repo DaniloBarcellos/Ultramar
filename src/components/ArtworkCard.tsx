@@ -12,6 +12,7 @@ export interface ArtworkCardItem {
     images: string[];
     subtitle: string;
     description: string;
+    artistId: string;
     artistName: string;
   };
 }

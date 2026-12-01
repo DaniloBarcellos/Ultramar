@@ -545,6 +545,7 @@ app.get('/api/users/:userId/feed', async (req, res) => {
               images: work.images,
               subtitle: [work.tag, ...work.categories].filter(Boolean).join(' · '),
               description: work.description,
+              artistId: work.artist_id,
               artistName: artist.name,
             },
           };
