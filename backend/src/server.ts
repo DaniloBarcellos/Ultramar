@@ -1,15 +1,20 @@
 import 'dotenv/config';
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import { randomUUID } from 'node:crypto';
 import { DataAPIClient } from '@datastax/astra-db-ts';
 import { createArtworksRouter, serializeArtwork } from './artworks';
+import { isPublicMode, limitWrites, requireAccess } from './access';
 
 const app = express();
 app.set('json replacer', (_key: string, value: unknown) =>
   typeof value === 'bigint' ? Number(value) : value
 );
-app.use(cors());
+// No modo público, telas e API têm o mesmo endereço: nenhum outro site precisa de acesso.
+if (isPublicMode) app.set('trust proxy', 1);
+else app.use(cors());
+app.use(requireAccess, limitWrites);
 app.use(express.json());
 
 const token = process.env.ASTRA_DB_APPLICATION_TOKEN;
@@ -576,8 +581,20 @@ app.get('/api/artworks', async (_req, res) => {
   }
 });
 
+if (isPublicMode) {
+  const dist = path.resolve(process.cwd(), '../dist');
+  app.use(express.static(dist));
+  app.use((req, res) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+      res.status(404).json({ error: 'Não encontrado.' });
+      return;
+    }
+    res.sendFile(path.join(dist, 'index.html'));
+  });
+}
+
 const port = Number(process.env.PORT) || 3001;
-// Sem login, a API só atende este computador.
-app.listen(port, '127.0.0.1', () => {
+// Sem login, a API só atende este computador, a não ser no modo público, que exige o código de acesso.
+app.listen(port, isPublicMode ? '0.0.0.0' : '127.0.0.1', () => {
   console.log(`API rodando em http://localhost:${port}`);
 });

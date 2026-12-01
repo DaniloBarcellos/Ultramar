@@ -1,7 +1,7 @@
 import { toJpeg } from './image';
 
 export const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:3001';
+  import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
 
 export interface DbUserAccount {
   user_id: string;
