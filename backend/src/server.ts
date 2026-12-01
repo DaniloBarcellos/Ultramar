@@ -1,8 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import crypto from 'crypto';
-import { db } from './db';
 import { randomUUID } from 'node:crypto';
 import { DataAPIClient } from '@datastax/astra-db-ts';
 import { createArtworksRouter } from './artworks';
@@ -497,23 +495,27 @@ app.post('/api/users/:followerId/follow', async (req, res) => {
     }
 
     if (targetUser) {
+      const mergedStats: Record<string, number> = {
+        ...currentStats,
+        followers: nextFollowers,
+      };
+      const bigintStats = new Map<string, bigint>(
+        Object.entries(mergedStats).map(([k, v]) => [
+          k,
+          BigInt(Math.trunc(Number(v ?? 0))),
+        ])
+      );
+
       await usersTable.updateOne(
         { user_id: targetId },
-        {
-          $set: {
-            stats_summary: {
-              ...currentStats,
-              followers: nextFollowers,
-            },
-          },
-        }
+        { $set: { stats_summary: bigintStats } }
       );
     }
 
     res.json({ isFollowing, followersCount: nextFollowers });
   } catch (error: any) {
     console.error('Erro ao alternar seguidor:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: error.message || 'Erro interno ao seguir.' });
   }
 });
 
