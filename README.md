@@ -16,6 +16,8 @@ Lista de conteúdos
 ## Acesse a Demo 
 O link para acessar a demo é esse: https://ultramar-rclp.onrender.com Senha: ultraultraultra
 
+Site do projeto: https://danilobarcellos.github.io/ultramar_page/
+
 ## Resumo
 Ultramar, o app que democratiza artes visuais no Brasil e é rentável para o artista.
 
@@ -52,23 +54,63 @@ Ultramar é um serviço de assinatura e não possui anúncios entre visualizaç�
 O app é desejável para os artistas porque traz maior liberdade na criação e organização de suas artes, além de serem melhor remunerados. Também é desejável para o público porque é barato, a plataforma é dedicada a esse consumo específico, facilita encontrar artistas e acompanhar histórias e é uma opção de entretenimento de fácil acesso, melhor do que conteúdos “brain rot”. Ainda não há solução assim no mercado.
 
 ## Impacto Financeiro
-A mensalidade é de 20,00. 10,00 é destinada à empresa, e o restante é divido entre os artistas da seguinte forma: se 1 usuário passou 10% de seu tempo consumindo artes de 1 artista, esse mesmo artista recebe 10% * 10,00. Ou seja, 1,00. Dessa forma, 6 usuários gastando 10% de seu tempo no app com esse artista equivalem a 1000 visualizações de anúncios no YouTube, 6,00 reais.
 
-Fizemos essa projeção para o artista e para a empresa considerando o número de usuários mensais ativos. Sabe-se que a Netflix possui 16 milhões de assinaturas no país (Portal Insights); o percentual na primeira coluna é relativo a esse número. A terceira coluna mostra o percentual de usuários a alcançar para obter 5.000,00 reais sendo artista na plataforma, considerando que a média de seus seguidores passa 10% do tempo com esse artista (número bem conservador).
+A assinatura custa R$ 20,00 por mês, sem anúncios. Metade (R$ 10,00) fica com a plataforma, e os outros R$ 10,00 são divididos entre os artistas que aquele assinante consumiu no mês. A taxa de pagamento (Pix ou cartão, cerca de 3,5%) sai da parte da empresa, para não reduzir o ganho do artista.
 
-| Percentual | Assinantes | Receita - Distribuição para artistas | Como obter 5K |
-|------------|-----------|--------------|-------------------| 
-| 1%  | 100K        | 12.000.000,00 ao ano| 5K usuários (0.05% do total) |
-| 5%  | 500K    | 60.000.000,00 ao ano| 5K usuários (0.01% do total) |
-| 10%  | 1M     | 120.000.000,00 ao ano| 5K usuários (0.005% do total) |
+Para publicar, o artista paga R$ 30,00 uma única vez, como filtro contra spam. Depois, paga só a mesma mensalidade de R$ 20,00 de qualquer assinante.
 
-Se o artista possuir 1000 pessoas que o acompanhem e usem 60% de seu tempo com ele no app, esse artista receberá 6.000,00 reais nesse mês. Além disso, artes publicadas em janeiro podem ser visitadas por consumidores em fevereiro, por exemplo, acumulando monetização.
+### Como os R$ 10,00 são divididos
 
-Para obter a conta de artista, o usuário deve pagar 30,00 uma única vez. Os demais usuários não publicam imagens; isso funciona como um filtro para a inserção de imagens no app, reduzindo custos de armazenamento.
+Contemplar uma pintura leva menos tempo do que ler uma HQ. Por isso, o **Índice de Atenção Ponderada (IAP)** transforma a atenção em pontos:
 
-O custo do armazenamento das imagens é viável. Consideramos um custo estimado de 15,00 USD/TB/mês (preço praticado pelo Cloudflare R2) e imagens consumindo 1.24MB após compressão. Considerando 1.000.000 de imagens publicadas ao mês em 100.000 usuários ativos (valor bastante alto), tem-se 1.2TB, por mês, um custo de 108,00. Em 1 ano acumulado, quase 1.300,00 por mês. Em 10 anos acumulados, quase 13.000,00. A receita do app para 100.000 usuários é de 1M por mês (já removendo a parte dos artistas). Obs: Consideramos 1 USD = 6 BRL.
+| Ação do assinante | Pontos |
+|---|---|
+| Ver uma obra única (pintura, foto, ilustração) por 5 segundos ou mais, ou com zoom | 60, mais 1 por segundo (até 90 segundos por sessão) |
+| Ler uma obra sequencial (HQ, graphic novel, livro ilustrado) | 1 por segundo (até 60 segundos por página) |
+| Favoritar a obra | 30 |
+| Avaliar com nota 4 ou 5 | 20 |
 
-O custo por time pode chegar a 150.000,00 por mês, considerando devs, jurídico, atendimento ao cliente, RH e marketing. Logo, a solução é viável e rentável.
+O tempo gasto em obras de domínio público não reduz o repasse aos artistas.
+
+Exemplo de um assinante que somou 5.000 pontos no mês:
+
+| Artista | O que o assinante fez | Pontos | Ganho |
+|---|---|---|---|
+| Quadrinista | Leu 20 páginas em 8 minutos e favoritou | 510 (10,2%) | R$ 1,02 |
+| Pintora | Viu 5 pinturas por 30 segundos cada e favoritou 2 | 510 (10,2%) | R$ 1,02 |
+
+### Quanto o artista pode ganhar
+
+- **6 assinantes** que dedicam 10% da atenção a um artista geram R$ 6,00, o mesmo que cerca de 1.000 visualizações de anúncios em vídeos longos no YouTube.
+- **1.000 seguidores** com cerca de 10% da atenção geram R$ 1.020,00 por mês.
+- **5.000 seguidores** com cerca de 10% da atenção, ou 1.000 fãs com 60%, geram mais de R$ 5.000,00 por mês.
+
+Não há mínimo de seguidores nem de horas assistidas, e uma obra antiga volta a render sempre que é vista.
+
+### Projeção mensal da empresa
+
+| | 100 mil assinantes | 500 mil assinantes | 1 milhão de assinantes |
+|---|---:|---:|---:|
+| Receita de assinaturas | R$ 2.000.000 | R$ 10.000.000 | R$ 20.000.000 |
+| Repasse aos artistas | − R$ 1.000.000 | − R$ 5.000.000 | − R$ 10.000.000 |
+| **Receita da empresa** | **R$ 1.000.000** | **R$ 5.000.000** | **R$ 10.000.000** |
+| Taxa de pagamento (3,5%) | − R$ 70.000 | − R$ 350.000 | − R$ 700.000 |
+| Equipe | − R$ 150.000 | − R$ 300.000 | − R$ 500.000 |
+| Nuvem | − R$ 5.000 | − R$ 20.000 | − R$ 40.000 |
+| Moderação automática | − R$ 5.000 | − R$ 25.000 | − R$ 50.000 |
+| Marketing e aquisição | − R$ 150.000 | − R$ 500.000 | − R$ 1.000.000 |
+| Outros | − R$ 20.000 | − R$ 50.000 | − R$ 100.000 |
+| **Resultado antes de impostos** | **R$ 600.000** | **R$ 3.755.000** | **R$ 7.610.000** |
+
+Os três cenários equivalem a cerca de 0,6%, 3,1% e 6,25% das 16 milhões de assinaturas da Netflix no Brasil (Portal Insights, dado de 2020). A projeção considera 25% da base como artistas ativos, com 3 posts por semana. A taxa única de R$ 30,00 não está incluída.
+
+### Lançamento e aquisição
+
+- **Catálogo inicial:** a curadoria insere obras em domínio público antes da abertura. Os Artistas Fundadores ficam isentos da taxa de R$ 30,00 e ganham 1 ano de assinatura.
+- **Custo por assinante:** de R$ 8,00 a R$ 15,00, somando mídia paga e o público trazido pelos artistas. O retorno estimado é de 1,5 a 2 meses.
+- **Investimento:** de R$ 800 mil a R$ 1,5 milhão, ao longo de 12 a 24 meses, para chegar a 100 mil assinantes.
+
+Os valores são projeções. As fontes e os detalhes estão no [site do projeto](https://danilobarcellos.github.io/ultramar_page/#modelo-negocios).
 
 ## Impacto Cultural
 Muitas pessoas terão acesso a artes que jamais teriam presencialmente, conhecerão artistas nacionais e suas artes, tendendo a ter maior conexão com elas. A cultura e o desenvolvimento pessoal e social são estimulados, assim como o pensamento crítico, a empatia e preservação cultural, expressão e gestão emocional, criatividade e a habilidade de contemplar e refletir.
@@ -83,9 +125,108 @@ Encontramos algumas plataformas correlacionadas, mas nenhuma delas possui a mesm
 - Social Comics: plataforma brasileira para quadrinhos; a mais semelhante da Ultramar, custando 17,90; porém, não há muito espaço além dos quadrinhos, nem espaço para interações com autores. Além disso, os artistas recebem por página lida, assim como no Kindle Unlimited.
 
 ## Arquitetura do Sistema
-a descrever
+
+O Ultramar tem três camadas: o **app** (telas), a **API** (regras de negócio) e os **dados** (banco e imagens). As imagens vão do armazenamento direto ao navegador, sem passar pela API. Isso deixa o app mais rápido no celular e reduz o custo de nuvem.
+
+```mermaid
+flowchart LR
+    U[Usuário] --> F["Apresentação<br/>SPA em React"]
+    F -->|"HTTP / JSON"| B["Aplicação<br/>API REST em Express"]
+    B -->|Data API| D[("Dados<br/>Astra DB")]
+    B -->|API S3| R[("Imagens<br/>Cloudflare R2")]
+    R -->|URL pública| F
+```
+
+### Tecnologias
+
+| Camada | Tecnologias | Função |
+|---|---|---|
+| App | React 19, TypeScript, Tailwind CSS 4, Vite 8 | Telas para descobrir, ler, avaliar e publicar |
+| API | Node.js 24, Express 5, TypeScript | Regras de negócio e validação, em REST com JSON |
+| Banco | Astra DB (Apache Cassandra) | Contas, obras, notas, favoritos e seguidores |
+| Imagens | Cloudflare R2 | Arquivos das obras, entregues direto ao navegador |
+| Publicação | Render | Um único serviço para as telas e a API |
+
+### O que já funciona e o que está planejado
+
+| Recurso | Situação | Como |
+|---|---|---|
+| Catálogo por categorias, tags e busca | Funciona | Cada seção é uma consulta própria; se uma falhar, as outras aparecem |
+| Notas, favoritos, seguidores e posts de 24 horas | Funciona | Uma tabela para cada relação |
+| Publicação só por artistas | Funciona com perfis de demonstração | A API confere o tipo da conta antes de gravar |
+| Login individual | Planejado | Autenticação própria na API, com JWT, Argon2 e login social, sem licença por usuário |
+| Pagamento por Pix e cartão | Planejado | A tela atual é uma demonstração |
+| Divisão da receita pelo IAP | Planejado | Depende de medir o tempo de visualização |
+| Moderação e direitos autorais | Planejado | Visão computacional contra conteúdo impróprio, pHash contra cópias e quarentena de obras denunciadas |
+
+### Modelo de dados
+
+| Tabela | Chave primária | Conteúdo |
+|---|---|---|
+| `users` | `user_id` | Contas: 1 (comum), 2 (artista) e 3 (domínio público) |
+| `artworks` | `art_id` | Obras, com caminhos das imagens, categorias, tag e média das notas |
+| `artwork_ratings` | `(artwork_id, user_id)` | Uma nota por usuário em cada obra |
+| `user_favorites` | `(user_id, art_id)` | Obras favoritadas |
+| `user_follows` | `(user_id, artist_id)` | Artistas seguidos |
+| `artist_posts_24h` | `artist_id` | Post de 24 horas ativo do artista |
+| `post_24h_comments` | `(post_id, comment_id)` | Comentários dos posts de 24 horas |
+
+### Publicação de uma obra
+
+```mermaid
+sequenceDiagram
+    actor A as Artista
+    participant F as App
+    participant B as API
+    participant R as Cloudflare R2
+    participant D as Astra DB
+    A->>F: Escolhe imagens e dados da obra
+    F->>F: Redimensiona, converte em JPEG e remove metadados
+    F->>B: Envia a obra
+    B->>B: Valida dados e imagens
+    B->>D: Confere se a conta é de artista
+    B->>R: Grava as imagens
+    B->>D: Grava a obra
+    B-->>F: Confirma a publicação
+```
+
+Se algo falhar no meio, a API tenta desfazer o que já foi enviado.
+
+### Decisões principais
+
+- **Chaves só no servidor:** o navegador nunca recebe as credenciais do banco nem do armazenamento.
+- **Imagens fora do banco:** o banco guarda só o caminho do arquivo, e o R2 entrega a imagem.
+- **Tabelas modeladas por consulta:** cada tabela atende a uma leitura do app, como recomenda o Cassandra.
+- **Validação nas duas pontas:** o app prepara a imagem, e a API confere de novo formato, dimensões e tamanho (até 5 MB por imagem e 15 por obra).
+- **Privacidade:** os metadados da foto, que podem conter a localização, são removidos no app e recusados pela API.
+- **Acesso ao link público:** protegido por código de acesso e limite de requisições.
+
+### Organização do código
+
+| Caminho | Responsabilidade |
+|---|---|
+| `src/pages` | Telas do app |
+| `src/components` | Componentes reutilizáveis |
+| `src/services` | Comunicação com a API e tratamento de imagens |
+| `backend/src/server.ts` | Inicialização da API, usuários, seguidores, feed e Post 24h |
+| `backend/src/artworks.ts` | Publicação de obras, foto de perfil, avaliações e favoritos |
+| `backend/src/catalog.ts` | Categorias oficiais, seções do Discover e regras das tags |
+| `backend/src/schema.ts` | Tabelas e índices do banco |
+| `backend/src/r2.ts` | Envio e remoção de imagens no R2 |
+| `backend/src/jpeg.ts` | Validação das imagens |
+| `backend/src/access.ts` | Código de acesso e limites do modo público |
+| `backend/test` | Testes e servidor de demonstração com banco simulado |
 
 ## Próximos Passos e Limitações
+O que ainda é demonstração no protótipo:
+- a entrada é pela escolha de um perfil, sem login individual. Por isso a API confere os dados e as permissões de cada conta, mas não confirma quem está usando.
+- o pagamento da conta profissional e o cancelamento da assinatura são só telas: nada é cobrado nem salvo.
+- as estatísticas do artista usam números de exemplo. O tempo de visualização, base da remuneração, ainda não é medido.
+- a denúncia aparece na tela, mas não é enviada.
+
+Próximos passos:
+- login individual e autorização por usuário.
+- medição do tempo de visualização e divisão da receita entre os artistas.
 - divulgação para artistas atuais usarem o app e para alcance do público.
 - contato com curadores de arte para coleção de artes em domínio público e exibição das mesmas no app.
 - parcerias com empresas e instituições de ensino para ampliar o alcance do app.
@@ -98,147 +239,57 @@ Ultramar, arte no seu bolso.
 
 ## Como Rodar em seu Computador
 
-**Você vai precisar de:** [Node.js](https://nodejs.org) (usamos a versão 24), Git e as chaves do Astra DB e do Cloudflare R2. As chaves não ficam no repositório: peça à equipe.
-
-### 1. Baixe e instale
+**Você vai precisar de:** [Node.js](https://nodejs.org) 24 ou mais novo e Git.
 
 ```bash
 git clone https://github.com/DaniloBarcellos/Ultramar.git
 cd Ultramar
-npm install
+npm ci
 cd backend
-npm install
+npm ci
 ```
 
-### 2. Configure as chaves
+### Opção 1: sem nenhuma chave (demonstração)
 
-Crie dois arquivos dentro da pasta `backend`. Nunca envie esses arquivos ao Git.
+Usa um banco simulado em memória, com 48 obras de exemplo. Nada é salvo depois que o servidor fecha, e as imagens enviadas não são guardadas.
 
-`backend/.env` (banco de dados):
-
-```env
-ASTRA_DB_API_ENDPOINT=
-ASTRA_DB_APPLICATION_TOKEN=
-ASTRA_DB_KEYSPACE=default_keyspace
-PORT=3001
-```
-
-`backend/.env.r2.local` (imagens):
-
-```env
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET=
-R2_PUBLIC_URL=
-```
-
-Na primeira vez, prepare o banco para as tags e categorias (pode repetir sem problema). Na pasta `backend`:
+Na pasta `backend`:
 
 ```bash
-npx tsx src/migrate-tags.ts --dry-run   # só mostra o que faria
-npx tsx src/migrate-tags.ts             # grava
+npm run demo
 ```
 
-Para testar sem chave nenhuma, com um banco simulado em memória: `npm test`.
-
-### 3. Inicie o backend
-
-Em um terminal, na pasta `backend`:
-
-```bash
-npx tsx src/server.ts
-```
-
-### 4. Inicie o app
-
-Em outro terminal, na pasta principal do projeto:
+Em outro terminal, na pasta principal:
 
 ```bash
 npm run dev
 ```
 
-### 5. Use o app
+Abra http://localhost:5173 e clique em **Entrar e escolher um perfil**.
 
-Abra http://localhost:5173, clique em **Entrar e escolher um perfil** e selecione uma conta:
+### Opção 2: com Astra DB e Cloudflare R2
+
+1. Na pasta `backend`, copie `.env.example` para `.env` e preencha as chaves do Astra. As do R2 ficam em `backend/.env.r2.local`, com os nomes `R2_*` do mesmo exemplo. Nunca envie esses arquivos ao Git.
+2. Em um banco novo, crie as tabelas e as contas de demonstração: `npm run setup`. O que já existe não é alterado.
+3. Em um banco antigo, prepare as tags e categorias: `npm run migrate` (para só ver o que faria, `npx tsx src/migrate-tags.ts --dry-run`).
+4. Inicie a API, ainda na pasta `backend`: `npm start`.
+5. Em outro terminal, na pasta principal: `npm run dev`.
+
+Contas de demonstração:
 
 - **Comum** (Lucas ou Marina): descobre, avalia, favorita e segue artistas.
 - **Artista** (Clara ou Rafael): publica artes e gerencia o perfil.
 
-O backend só atende o próprio computador, então o app precisa ser aberto na mesma máquina.
+Fora do modo público, a API só atende o próprio computador, então o app precisa ser aberto na mesma máquina.
 
-# React + TypeScript + Vite
+### Testes e verificações
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+| Pasta | Comando | O que confere |
+|---|---|---|
+| `backend` | `npm test` | API inteira contra um banco simulado |
+| `backend` | `npm run typecheck` | Tipos do backend |
+| principal | `npm run build` | Tipos e build do app |
 
-Currently, two official plugins are available:
+### Publicação
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+O `render.yaml` publica as telas e a API em um único serviço no Render. A publicação é manual (`autoDeploy: false`): depois de atualizar a `main`, use **Manual Deploy** no painel, para o link ao vivo ter o mesmo código do repositório.
