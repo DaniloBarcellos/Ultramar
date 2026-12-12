@@ -133,6 +133,15 @@ R2_BUCKET=
 R2_PUBLIC_URL=
 ```
 
+Na primeira vez, prepare o banco para as tags e categorias (pode repetir sem problema). Na pasta `backend`:
+
+```bash
+npx tsx src/migrate-tags.ts --dry-run   # só mostra o que faria
+npx tsx src/migrate-tags.ts             # grava
+```
+
+Para testar sem chave nenhuma, com um banco simulado em memória: `npm test`.
+
 ### 3. Inicie o backend
 
 Em um terminal, na pasta `backend`:

@@ -9,6 +9,14 @@ import type { Db } from '@datastax/astra-db-ts';
 import { deleteImages, isR2Configured, publicImageUrl, putJpeg } from './r2';
 import { readJpegSize } from './jpeg';
 import { isAllowedOrigin, isPublicMode } from './access';
+import {
+  DISCOVER_SECTIONS,
+  cleanTag,
+  isCategory,
+  isValidTag,
+  tagKey,
+  type DiscoverSection,
+} from './catalog';
 
 const MAX_FILES = 15;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -20,7 +28,8 @@ const MAX_PUBLIC_ARTWORKS = 60;
 const MAX_TITLE = 35;
 const MAX_DESCRIPTION = 400;
 const MAX_CATEGORIES = 5;
-const MAX_LABEL = 40;
+const CARDS_PER_SECTION = 6;
+const MIN_TRENDING_RATING = 4;
 const COMMON_TYPE = 1;
 const ARTIST_TYPE = 2;
 
@@ -101,6 +110,49 @@ export function serializeArtwork(row: Record<string, unknown>) {
   };
 }
 
+type Artwork = ReturnType<typeof serializeArtwork>;
+
+const newestFirst = (a: Artwork, b: Artwork): number =>
+  b.created_at.localeCompare(a.created_at);
+
+export async function findByCategories(
+  db: Db,
+  categories: readonly string[]
+): Promise<Artwork[]> {
+  const rows = await db
+    .table('artworks')
+    .find({ categories: { $in: [...categories] } })
+    .toArray();
+  return rows.map(serializeArtwork).sort(newestFirst);
+}
+
+async function findTrending(db: Db): Promise<Artwork[]> {
+  const rows = await db
+    .table('artworks')
+    .find({ rating_count: { $gt: 0 } })
+    .toArray();
+  return rows
+    .map(serializeArtwork)
+    .filter((work) => work.rating_avg >= MIN_TRENDING_RATING)
+    .sort(
+      (a, b) =>
+        b.rating_avg - a.rating_avg ||
+        b.rating_count - a.rating_count ||
+        newestFirst(a, b)
+    );
+}
+
+async function loadSection(db: Db, section: DiscoverSection) {
+  const works = section.categories
+    ? await findByCategories(db, section.categories)
+    : await findTrending(db);
+  return {
+    id: section.id,
+    title: section.title,
+    artworks: works.slice(0, CARDS_PER_SECTION),
+  };
+}
+
 function sendError(res: ExpressResponse, error: unknown): void {
   if (error instanceof HttpError) {
     res.status(error.status).json({ error: error.message });
@@ -114,6 +166,73 @@ function sendError(res: ExpressResponse, error: unknown): void {
 export function createArtworksRouter(db: Db): Router {
   const router = Router();
 
+  // A coluna tag é criada por migrate-tags.ts. Depois de achada, não confere de novo.
+  let tagColumnFound = false;
+  const hasTagColumn = async (): Promise<boolean> => {
+    tagColumnFound ||=
+      'tag' in (await db.table('artworks').definition()).columns;
+    return tagColumnFound;
+  };
+
+  // Uma grafia por tag, em ordem alfabética.
+  const listTags = async (): Promise<string[]> => {
+    if (!(await hasTagColumn())) return [];
+    const rows = await db
+      .table('artworks')
+      .find({}, { projection: { tag: 1 } })
+      .toArray();
+    const tags = new Map<string, string>();
+    for (const row of rows) {
+      const tag = cleanTag(String(row.tag ?? ''));
+      if (tag && !tags.has(tagKey(tag))) tags.set(tagKey(tag), tag);
+    }
+    return [...tags.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  };
+
+  router.get('/api/tags', async (_req, res) => {
+    try {
+      res.json(await listTags());
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // Uma consulta por seção, em paralelo. Seção sem obra não vai para a tela.
+  router.get('/api/discover', async (_req, res) => {
+    try {
+      // Uma falha passageira do banco não pode derrubar a tela: tenta de novo
+      // e, se uma seção ainda falhar, mostra as outras.
+      const results = await Promise.allSettled(
+        DISCOVER_SECTIONS.map((section) =>
+          loadSection(db, section).catch(() => loadSection(db, section))
+        )
+      );
+      const failures = results.filter((item) => item.status === 'rejected');
+      if (failures.length === results.length) throw failures[0]?.reason;
+      for (const { reason } of failures) {
+        console.error('Seção do Discover falhou:', reason);
+      }
+      res.json(
+        results
+          .filter((item) => item.status === 'fulfilled')
+          .map((item) => item.value)
+          .filter((section) => section.artworks.length > 0)
+      );
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get('/api/discover/categories/:category', async (req, res) => {
+    try {
+      const { category } = req.params;
+      if (!isCategory(category)) throw new HttpError(400, 'Categoria inválida.');
+      res.json(await findByCategories(db, [category]));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
   router.get('/api/artists/:artistId/artworks', async (req, res) => {
     try {
       const { artistId } = req.params;
@@ -126,7 +245,7 @@ export function createArtworksRouter(db: Db): Router {
       res.json(
         rows
           .map(serializeArtwork)
-          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .sort(newestFirst)
       );
     } catch (error) {
       sendError(res, error);
@@ -145,7 +264,7 @@ export function createArtworksRouter(db: Db): Router {
       const form = await readForm(req);
       const title = readText(form, 'title');
       const description = readText(form, 'description');
-      const tag = readText(form, 'tag');
+      const tag = cleanTag(readText(form, 'tag'));
       const categories = [
         ...new Set(form.getAll('categories').map((item) => String(item).trim())),
       ].filter(Boolean);
@@ -155,12 +274,14 @@ export function createArtworksRouter(db: Db): Router {
       }
       if (
         description.length > MAX_DESCRIPTION ||
-        tag.length > MAX_LABEL ||
-        categories.length > MAX_CATEGORIES ||
-        categories.some((item) => item.length > MAX_LABEL)
+        categories.length > MAX_CATEGORIES
       ) {
         throw new HttpError(400, 'Dados da obra inválidos.');
       }
+      if (!categories.every(isCategory)) {
+        throw new HttpError(400, 'Categoria inválida.');
+      }
+      if (!isValidTag(tag)) throw new HttpError(400, 'Tag inválida.');
       const images = await readImages(form);
 
       if (!isR2Configured) {
@@ -179,8 +300,14 @@ export function createArtworksRouter(db: Db): Router {
       ) {
         throw new HttpError(429, 'Limite de obras da demonstração atingido.');
       }
-      // A coluna tag está no esquema combinado, mas pode ainda não existir no Astra.
-      const hasTagColumn = 'tag' in (await artworks.definition()).columns;
+      // Melhor avisar do que publicar e perder a tag em silêncio.
+      if (tag && !(await hasTagColumn())) {
+        throw new HttpError(503, 'As tags ainda não foram configuradas.');
+      }
+      // Se a tag já existe com outra grafia, usa a que já está salva.
+      const savedTag = tag
+        ? ((await listTags()).find((item) => tagKey(item) === tagKey(tag)) ?? tag)
+        : '';
       const artId = randomUUID();
       const uploads = images.map((bytes) => ({
         key: `artworks/${artId}/${randomUUID()}.jpg`,
@@ -200,7 +327,7 @@ export function createArtworksRouter(db: Db): Router {
         rating_avg: 0,
         rating_count: 0,
         created_at: new Date().toISOString(),
-        ...(tag && hasTagColumn ? { tag } : {}),
+        ...(savedTag ? { tag: savedTag } : {}),
       };
 
       let insertAttempted = false;
@@ -219,9 +346,6 @@ export function createArtworksRouter(db: Db): Router {
         throw error;
       }
 
-      if (tag && !hasTagColumn) {
-        console.warn(`Obra ${artId}: tag não salva, falta a coluna no Astra.`);
-      }
       res.status(201).json(serializeArtwork(row));
     } catch (error) {
       sendError(res, error);

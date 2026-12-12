@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MAX_ARTWORK_TAG_LENGTH } from '../data/new-artwork-options';
 
 interface TagSelectModalProps {
   isOpen: boolean;
@@ -32,7 +33,7 @@ export function TagSelectModal({
     : 'border-[#1A1A1A]/35 bg-[#F4F5FA]';
 
   const handleSaveNewTag = (): void => {
-    const trimmed = newTagInput.trim();
+    const trimmed = newTagInput.replace(/\s+/g, ' ').trim();
     if (!trimmed) return;
 
     onCreateTag(trimmed);
@@ -68,6 +69,11 @@ export function TagSelectModal({
             Tags existentes
           </span>
           <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar">
+            {availableTags.length === 0 && (
+              <p className="text-xs opacity-70">
+                Nenhuma tag ainda. Crie a primeira abaixo.
+              </p>
+            )}
             {availableTags.map((tag) => {
               const isActive = selectedTag === tag;
               return (
@@ -102,7 +108,7 @@ export function TagSelectModal({
             <input
               id="new-tag-input"
               type="text"
-              maxLength={25}
+              maxLength={MAX_ARTWORK_TAG_LENGTH}
               value={newTagInput}
               onChange={(event) => setNewTagInput(event.target.value)}
               onKeyDown={(event) => {

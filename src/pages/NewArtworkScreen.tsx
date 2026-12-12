@@ -1,16 +1,15 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { TagSelectModal } from '../components/TagSelectModal';
 import {
   ALLOWED_ARTWORK_EXTENSIONS_REGEX,
   ALLOWED_ARTWORK_MIME_TYPES,
   ARTWORK_CATEGORIES,
-  INITIAL_ARTWORK_TAGS,
   MAX_ARTWORK_DESCRIPTION_LENGTH,
   MAX_ARTWORK_FILES,
   MAX_ARTWORK_TITLE_LENGTH,
   MAX_SELECTED_CATEGORIES
 } from '../data/new-artwork-options';
-import { publishArtwork } from '../services/artworks';
+import { fetchTags, publishArtwork } from '../services/artworks';
 import { NewArtworkHelpScreen } from './NewArtworkHelpScreen';
 
 interface NewArtworkScreenProps {
@@ -37,9 +36,7 @@ export function NewArtworkScreen({
   const [fileErrorMessage, setFileErrorMessage] = useState<string | null>(null);
   const [isHelpPageOpen, setIsHelpPageOpen] = useState<boolean>(false);
 
-  const [availableTags, setAvailableTags] = useState<string[]>([
-    ...INITIAL_ARTWORK_TAGS
-  ]);
+  const [availableTags, setAvailableTags] = useState<string[]>([]);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [isTagModalOpen, setIsTagModalOpen] = useState<boolean>(false);
 
@@ -56,6 +53,19 @@ export function NewArtworkScreen({
   const [publishError, setPublishError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    fetchTags()
+      .then((saved) => {
+        // Mantém a tag criada enquanto a lista ainda carregava.
+        if (isCurrent) setAvailableTags((prev) => [...new Set([...saved, ...prev])]);
+      })
+      .catch((err) => console.error('Erro ao carregar tags:', err));
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
   const handleFilesChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const selectedList = event.target.files;
