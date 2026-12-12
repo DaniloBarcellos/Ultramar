@@ -6,7 +6,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 
-// Arquivo próprio e ignorado pelo Git: o backend/.env está versionado.
+// Arquivo próprio e ignorado pelo Git, separado do backend/.env.
 dotenv.config({
   path: path.resolve(process.cwd(), '.env.r2.local'),
   quiet: true,
@@ -73,4 +73,15 @@ export async function deleteImages(keys: string[]): Promise<void> {
 // O banco guarda só o caminho relativo.
 export function publicImageUrl(key: string): string {
   return config ? `${config.publicUrl}/${key}` : '';
+}
+
+const AVATAR_FILE =
+  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jpg$/i;
+
+// Só aceita foto enviada pelo próprio usuário ao R2 (ou vazio, para remover).
+export function isOwnAvatarUrl(userId: string, url: string): boolean {
+  if (url === '') return true;
+  if (!config) return false;
+  const prefix = `${config.publicUrl}/avatars/${userId}/`;
+  return url.startsWith(prefix) && AVATAR_FILE.test(url.slice(prefix.length));
 }
