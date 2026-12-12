@@ -6,6 +6,14 @@ import { randomUUID } from 'node:crypto';
 import { DataAPIClient } from '@datastax/astra-db-ts';
 import { createArtworksRouter, serializeArtwork } from './artworks';
 import { isPublicMode, limitWrites, requireAccess } from './access';
+import { isOwnAvatarUrl } from './r2';
+import {
+  MAX_AUTHOR_NAME_LENGTH,
+  MAX_COMMENT_LENGTH,
+  isCommentId,
+  isReaction,
+  isUuid,
+} from './validate';
 
 const app = express();
 app.set('json replacer', (_key: string, value: unknown) =>
@@ -40,6 +48,9 @@ app.get('/api/health', async (_req, res) => {
 
 app.get('/api/users/:id', async (req, res) => {
   try {
+    if (!isUuid(req.params.id)) {
+      return res.status(400).json({ error: 'Usuário inválido.' });
+    }
     const usersTable = db.table('users');
     const user = await usersTable.findOne({ user_id: req.params.id });
 
@@ -88,6 +99,9 @@ app.get('/api/accounts/login-options', async (_req, res) => {
 
 app.patch('/api/users/:id', async (req, res) => {
   try {
+    if (!isUuid(req.params.id)) {
+      return res.status(400).json({ error: 'Usuário inválido.' });
+    }
     const usersTable = db.table('users');
     const updates: Record<string, any> = {};
 
@@ -98,6 +112,10 @@ app.patch('/api/users/:id', async (req, res) => {
       updates.bio = req.body.bio.trim().slice(0, 100);
     }
     if (typeof req.body.avatar_url === 'string') {
+      // Só fotos enviadas pelo próprio usuário: bloqueia links para outros sites.
+      if (!isOwnAvatarUrl(req.params.id, req.body.avatar_url)) {
+        return res.status(400).json({ error: 'Foto de perfil inválida.' });
+      }
       updates.avatar_url = req.body.avatar_url;
     }
     if (req.body.theme === 'dark' || req.body.theme === 'light') {
@@ -221,8 +239,10 @@ async function buildPost24Response(artistId: string, viewerId?: string) {
 // 1. Buscar Post 24h ativo de um artista
 app.get('/api/artists/:artistId/post-24h', async (req, res) => {
   try {
-    const viewerId =
-      typeof req.query.viewerId === 'string' ? req.query.viewerId : undefined;
+    if (!isUuid(req.params.artistId)) {
+      return res.status(400).json({ error: 'Artista inválido.' });
+    }
+    const viewerId = isUuid(req.query.viewerId) ? req.query.viewerId : undefined;
     const data = await buildPost24Response(req.params.artistId, viewerId);
     res.json(data);
   } catch (error: any) {
@@ -235,6 +255,9 @@ app.get('/api/artists/:artistId/post-24h', async (req, res) => {
 app.post('/api/artists/:artistId/post-24h', async (req, res) => {
   try {
     const { artistId } = req.params;
+    if (!isUuid(artistId)) {
+      return res.status(400).json({ error: 'Artista inválido.' });
+    }
     const title = String(req.body.title ?? '').trim().slice(0, 25);
     const body = String(req.body.body ?? '').trim().slice(0, 400);
 
@@ -272,11 +295,20 @@ app.post('/api/artists/:artistId/post-24h', async (req, res) => {
 // 3. Dar like/dislike no Post 24h
 app.post('/api/posts-24h/:postId/reaction', async (req, res) => {
   try {
-    const { artistId, userId, reaction } = req.body;
+    const { postId } = req.params;
+    const { artistId, userId, reaction } = req.body ?? {};
+    if (
+      !isUuid(postId) ||
+      !isUuid(artistId) ||
+      !isUuid(userId) ||
+      !isReaction(reaction)
+    ) {
+      return res.status(400).json({ error: 'Dados inválidos.' });
+    }
     const postsTable = db.table('artist_posts_24h');
     const post = await postsTable.findOne({ artist_id: artistId });
 
-    if (!post) {
+    if (!post || String(post.post_id) !== postId) {
       return res.status(404).json({ error: 'Post não encontrado.' });
     }
 
@@ -316,25 +348,44 @@ app.post('/api/posts-24h/:postId/reaction', async (req, res) => {
 app.post('/api/posts-24h/:postId/comments', async (req, res) => {
   try {
     const { postId } = req.params;
-    const { artistId, authorId, authorName, text } = req.body;
-    const trimmedText = String(text ?? '').trim();
+    const { artistId, authorId, authorName, text } = req.body ?? {};
+    if (!isUuid(postId) || !isUuid(artistId) || !isUuid(authorId)) {
+      return res.status(400).json({ error: 'Dados inválidos.' });
+    }
+    const trimmedText = typeof text === 'string' ? text.trim() : '';
 
     if (!trimmedText) {
       return res.status(400).json({ error: 'Comentário vazio.' });
     }
+    if (trimmedText.length > MAX_COMMENT_LENGTH) {
+      return res.status(400).json({
+        error: `O comentário pode ter até ${MAX_COMMENT_LENGTH} caracteres.`,
+      });
+    }
+
+    // Só comenta em post que existe e pertence ao artista informado.
+    const post = await db.table('artist_posts_24h').findOne({ artist_id: artistId });
+    if (!post || String(post.post_id) !== postId) {
+      return res.status(404).json({ error: 'Post não encontrado.' });
+    }
+
+    const name =
+      typeof authorName === 'string'
+        ? authorName.trim().slice(0, MAX_AUTHOR_NAME_LENGTH)
+        : '';
 
     await db.table('post_24h_comments').insertOne({
       post_id: postId,
-      comment_id: `comment-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      author_id: String(authorId),
-      author_name: String(authorName || 'Usuário'),
+      comment_id: randomUUID(),
+      author_id: authorId,
+      author_name: name || 'Usuário',
       text: trimmedText,
       created_at: new Date().toISOString(),
       liked_by: [],
       disliked_by: [],
     });
 
-    const updated = await buildPost24Response(artistId, String(authorId));
+    const updated = await buildPost24Response(artistId, authorId);
     res.status(201).json(updated);
   } catch (error: any) {
     console.error('Erro ao comentar no Post 24h:', error);
@@ -346,7 +397,16 @@ app.post('/api/posts-24h/:postId/comments', async (req, res) => {
 app.post('/api/posts-24h/:postId/comments/:commentId/reaction', async (req, res) => {
   try {
     const { postId, commentId } = req.params;
-    const { artistId, userId, reaction } = req.body;
+    const { artistId, userId, reaction } = req.body ?? {};
+    if (
+      !isUuid(postId) ||
+      !isCommentId(commentId) ||
+      !isUuid(artistId) ||
+      !isUuid(userId) ||
+      !isReaction(reaction)
+    ) {
+      return res.status(400).json({ error: 'Dados inválidos.' });
+    }
     const commentsTable = db.table('post_24h_comments');
 
     const comment = await commentsTable.findOne({
@@ -408,6 +468,9 @@ app.get('/api/users', async (_req, res) => {
 app.get('/api/users/:followerId/follow-status/:targetId', async (req, res) => {
   try {
     const { followerId, targetId } = req.params;
+    if (!isUuid(followerId) || !isUuid(targetId)) {
+      return res.status(400).json({ error: 'Dados inválidos.' });
+    }
     const followsTable = db.table('user_follows');
     const usersTable = db.table('users');
 
@@ -435,9 +498,9 @@ app.get('/api/users/:followerId/follow-status/:targetId', async (req, res) => {
 app.post('/api/users/:followerId/follow', async (req, res) => {
   try {
     const { followerId } = req.params;
-    const targetId = String(req.body.targetId ?? '');
+    const targetId = req.body?.targetId;
 
-    if (!targetId || followerId === targetId) {
+    if (!isUuid(followerId) || !isUuid(targetId) || followerId === targetId) {
       return res.status(400).json({ error: 'Operação inválida.' });
     }
 
@@ -502,6 +565,9 @@ app.post('/api/users/:followerId/follow', async (req, res) => {
 app.get('/api/users/:userId/feed', async (req, res) => {
   try {
     const { userId } = req.params;
+    if (!isUuid(userId)) {
+      return res.status(400).json({ error: 'Usuário inválido.' });
+    }
     const followsTable = db.table('user_follows');
     const usersTable = db.table('users');
     const artworksTable = db.table('artworks');

@@ -23,6 +23,7 @@ interface Post24ScreenProps {
 
 const MAX_TITLE_LENGTH = 25;
 const MAX_BODY_LENGTH = 400;
+const MAX_COMMENT_LENGTH = 300;
 
 export function Post24Screen({
   artistId,
@@ -384,8 +385,11 @@ export function Post24Screen({
               <input
                 type="text"
                 value={draftComment}
+                maxLength={MAX_COMMENT_LENGTH}
                 disabled={hasUserCommented || isSubmitting}
-                onChange={(event) => setDraftComment(event.target.value)}
+                onChange={(event) =>
+                  setDraftComment(event.target.value.slice(0, MAX_COMMENT_LENGTH))
+                }
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     void handleSendComment();
