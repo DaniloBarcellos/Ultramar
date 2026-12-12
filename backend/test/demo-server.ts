@@ -283,6 +283,8 @@ function coverSvg(n: number): string {
 export interface Demo {
   tables: Record<string, Table>;
   commands: { name: string; table: string | undefined; body: Row }[];
+  // Faz as próximas N buscas falharem, como numa instabilidade do banco.
+  failures: { finds: number };
   apiUrl: string;
   env: NodeJS.ProcessEnv;
   stop: () => void;
@@ -291,6 +293,7 @@ export interface Demo {
 export async function startDemo(apiPort: number): Promise<Demo> {
   const tables = createTables();
   const commands: Demo['commands'] = [];
+  const failures = { finds: 0 };
 
   const fake: Server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
@@ -315,6 +318,10 @@ export async function startDemo(apiPort: number): Promise<Demo> {
     commands.push({ name, table: api[1], body });
     res.setHeader('content-type', 'application/json');
     try {
+      if (name === 'find' && failures.finds > 0) {
+        failures.finds -= 1;
+        throw new Error('Instabilidade simulada.');
+      }
       res.end(JSON.stringify(runCommand(tables, api[1], name, body)));
     } catch (error) {
       const message = (error as Error).message;
@@ -356,6 +363,7 @@ export async function startDemo(apiPort: number): Promise<Demo> {
   return {
     tables,
     commands,
+    failures,
     env,
     apiUrl: `http://localhost:${apiPort}`,
     stop: () => {

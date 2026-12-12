@@ -41,6 +41,8 @@ export function DiscoverScreen({
   const [sections, setSections] = useState<DiscoverSection[]>([]);
   const [featuredWork, setFeaturedWork] = useState<ApiArtwork | null>(null);
   const [isLoadingSections, setIsLoadingSections] = useState<boolean>(true);
+  const [hasSectionsError, setHasSectionsError] = useState<boolean>(false);
+  const [sectionsAttempt, setSectionsAttempt] = useState<number>(0);
   const [selectedFilter, setSelectedFilter] = useState<string>(NO_FILTER);
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
   // null no lugar das obras: a consulta falhou.
@@ -61,16 +63,27 @@ export function DiscoverScreen({
         )
       )
       .catch((err) => console.error('Erro ao carregar artistas:', err));
+  }, []);
 
+  useEffect(() => {
     fetchDiscoverSections()
       .then((loaded) => {
         setSections(loaded);
         const works = loaded.flatMap((section) => section.artworks);
         setFeaturedWork(works[Math.floor(Math.random() * works.length)] ?? null);
       })
-      .catch((err) => console.error('Erro ao carregar seções:', err))
+      .catch((err) => {
+        console.error('Erro ao carregar seções:', err);
+        setHasSectionsError(true);
+      })
       .finally(() => setIsLoadingSections(false));
-  }, []);
+  }, [sectionsAttempt]);
+
+  const handleRetrySections = (): void => {
+    setHasSectionsError(false);
+    setIsLoadingSections(true);
+    setSectionsAttempt((prev) => prev + 1);
+  };
 
   useEffect(() => {
     if (selectedFilter === NO_FILTER) return;
@@ -380,6 +393,19 @@ export function DiscoverScreen({
                 : 'Não foi possível carregar as obras.'}
             </p>
           )
+        ) : hasSectionsError ? (
+          <div className="flex flex-col items-start gap-2">
+            <p role="alert" className="text-xs text-[#4273B8]">
+              Não foi possível carregar as obras.
+            </p>
+            <button
+              type="button"
+              onClick={handleRetrySections}
+              className="px-4 py-2 rounded-full bg-[#4273B8] hover:bg-[#36619E] text-[#E9E8FF] text-xs font-medium transition-colors cursor-pointer"
+            >
+              Tentar de novo
+            </button>
+          </div>
         ) : sections.length === 0 ? (
           <p className="text-xs text-[#4273B8]/65">
             Nenhuma obra para mostrar agora.

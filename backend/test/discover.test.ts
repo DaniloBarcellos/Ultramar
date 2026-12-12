@@ -129,6 +129,17 @@ test('cada seção mostra só obras das suas categorias, sem repetir', async () 
   );
 });
 
+test('uma falha passageira do banco não derruba o Discover', async () => {
+  const total = (await get('/api/discover')).length;
+  demo.failures.finds = DISCOVER_SECTIONS.length;
+  assert.equal((await get('/api/discover')).length, total);
+
+  demo.failures.finds = 1000;
+  const down = await fetch(`${demo.apiUrl}/api/discover`);
+  demo.failures.finds = 0;
+  assert.equal(down.status, 500);
+});
+
 test('o filtro traz todas as obras da categoria, e só elas', async () => {
   for (const category of ARTWORK_CATEGORIES) {
     const works = await get(

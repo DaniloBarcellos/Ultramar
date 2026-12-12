@@ -200,10 +200,24 @@ export function createArtworksRouter(db: Db): Router {
   // Uma consulta por seção, em paralelo. Seção sem obra não vai para a tela.
   router.get('/api/discover', async (_req, res) => {
     try {
-      const sections = await Promise.all(
-        DISCOVER_SECTIONS.map((section) => loadSection(db, section))
+      // Uma falha passageira do banco não pode derrubar a tela: tenta de novo
+      // e, se uma seção ainda falhar, mostra as outras.
+      const results = await Promise.allSettled(
+        DISCOVER_SECTIONS.map((section) =>
+          loadSection(db, section).catch(() => loadSection(db, section))
+        )
       );
-      res.json(sections.filter((section) => section.artworks.length > 0));
+      const failures = results.filter((item) => item.status === 'rejected');
+      if (failures.length === results.length) throw failures[0]?.reason;
+      for (const { reason } of failures) {
+        console.error('Seção do Discover falhou:', reason);
+      }
+      res.json(
+        results
+          .filter((item) => item.status === 'fulfilled')
+          .map((item) => item.value)
+          .filter((section) => section.artworks.length > 0)
+      );
     } catch (error) {
       sendError(res, error);
     }
