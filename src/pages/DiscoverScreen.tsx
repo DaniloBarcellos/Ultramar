@@ -1,6 +1,10 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { ArtworkCard, type ArtworkCardItem } from '../components/ArtworkCard';
-import { ArtworkCarouselRow } from '../components/ArtworkCarouselRow';
+import {
+  CarouselRowSkeleton,
+  FeaturedCardSkeleton,
+} from '../components/ArtworkSkeletons';
+import { LazyCarouselRow } from '../components/LazyCarouselRow';
 import {
   DISCOVER_SECTIONS,
   FEATURED_DISCOVER_CARD,
@@ -15,6 +19,9 @@ interface DiscoverScreenProps {
   onSelectArtwork: (artwork: ArtworkCardItem) => void;
   onSelectArtist: (artist: DbUserAccount) => void;
 }
+
+const CARDS_PER_SECTION = 6;
+const SKELETON_ROWS = 4;
 
 function shuffleArtworks(items: ApiArtwork[]): ApiArtwork[] {
   const copy = [...items];
@@ -37,6 +44,10 @@ export function DiscoverScreen({
   const [randomSeed, setRandomSeed] = useState<number>(0);
   const [selectedFilter, setSelectedFilter] = useState<string>('limpar');
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
+  const [isLoadingArtworks, setIsLoadingArtworks] = useState<boolean>(true);
+  // Sorteio feito uma vez ao carregar: antes era refeito a cada tecla na busca,
+  // trocando as capas e baixando imagens de novo.
+  const [sectionWorks, setSectionWorks] = useState<Record<string, ApiArtwork[]>>({});
 
   useEffect(() => {
     fetchArtists()
@@ -50,9 +61,18 @@ export function DiscoverScreen({
     fetchAllArtworks()
       .then((works) => {
         setDbArtworks(works);
+        setSectionWorks(
+          Object.fromEntries(
+            DISCOVER_SECTIONS.map((section) => [
+              section.id,
+              shuffleArtworks(works).slice(0, CARDS_PER_SECTION),
+            ])
+          )
+        );
         setRandomSeed((prev) => prev + 1);
       })
-      .catch((err) => console.error('Erro ao carregar artes:', err));
+      .catch((err) => console.error('Erro ao carregar artes:', err))
+      .finally(() => setIsLoadingArtworks(false));
   }, []);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -67,6 +87,11 @@ export function DiscoverScreen({
     selectedFilter === 'limpar'
       ? DISCOVER_SECTIONS
       : DISCOVER_SECTIONS.filter((section) => section.title === selectedFilter);
+
+  const artistNames = useMemo(
+    () => new Map(artists.map((artist) => [artist.user_id, artist.name])),
+    [artists]
+  );
 
   const mapDbArtworkToCard = (
     work: ApiArtwork,
@@ -83,8 +108,7 @@ export function DiscoverScreen({
       subtitle: [work.tag, ...work.categories].filter(Boolean).join(' · '),
       description: work.description,
       artistId: work.artist_id,
-      artistName:
-        artists.find((artist) => artist.user_id === work.artist_id)?.name ?? '',
+      artistName: artistNames.get(work.artist_id) ?? '',
     },
   });
 
@@ -203,13 +227,17 @@ export function DiscoverScreen({
         )}
       </div>
 
-      <ArtworkCard
-        item={featuredCard}
-        variant="featured"
-        onSelect={(item) =>
-          onSelectArtwork({ ...item, id: item.id.split('__')[0] })
-        }
-      />
+      {isLoadingArtworks ? (
+        <FeaturedCardSkeleton />
+      ) : (
+        <ArtworkCard
+          item={featuredCard}
+          variant="featured"
+          onSelect={(item) =>
+            onSelectArtwork({ ...item, id: item.id.split('__')[0] })
+          }
+        />
+      )}
 
       <div className="relative flex items-center justify-between pt-1">
         <h1 className="text-base font-bold text-[#4273B8]">
@@ -264,27 +292,29 @@ export function DiscoverScreen({
       </div>
 
       <div className="flex flex-col gap-5">
-        {visibleSections.map((section) => {
-          const sectionCards: readonly ArtworkCardItem[] =
-            dbArtworks.length > 0
-              ? shuffleArtworks(dbArtworks)
-                  .slice(0, 6)
-                  .map((work, idx) =>
+        {isLoadingArtworks
+          ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
+              <CarouselRowSkeleton key={index} />
+            ))
+          : visibleSections.map((section) => {
+            const sectionCards: readonly ArtworkCardItem[] =
+              dbArtworks.length > 0
+                ? (sectionWorks[section.id] ?? []).map((work, idx) =>
                     mapDbArtworkToCard(work, `${section.id}-${idx}`)
                   )
-              : section.cards;
+                : section.cards;
 
-          return (
-            <ArtworkCarouselRow
-              key={section.id}
-              title={section.title}
-              items={sectionCards}
-              onSelectCard={(item) =>
-                onSelectArtwork({ ...item, id: item.id.split('__')[0] })
-              }
-            />
-          );
-        })}
+            return (
+              <LazyCarouselRow
+                key={section.id}
+                title={section.title}
+                items={sectionCards}
+                onSelectCard={(item) =>
+                  onSelectArtwork({ ...item, id: item.id.split('__')[0] })
+                }
+              />
+            );
+            })}
       </div>
 
       <div className="pt-4 flex justify-center">
