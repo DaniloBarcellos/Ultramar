@@ -24,12 +24,46 @@ export interface NewArtwork {
   files: File[];
 }
 
+export interface DiscoverSection {
+  id: string;
+  title: string;
+  artworks: ApiArtwork[];
+}
+
 const MAX_SIDE = 2000;
+
+export async function fetchDiscoverSections(): Promise<DiscoverSection[]> {
+  const response = await fetch(`${API_BASE_URL}/api/discover`);
+  if (!response.ok) {
+    throw new Error('Falha ao carregar as seções do Discover.');
+  }
+  return response.json();
+}
+
+export async function fetchCategoryArtworks(
+  category: string
+): Promise<ApiArtwork[]> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/discover/categories/${encodeURIComponent(category)}`
+  );
+  if (!response.ok) {
+    throw new Error('Falha ao carregar as obras da categoria.');
+  }
+  return response.json();
+}
+
+export async function fetchTags(): Promise<string[]> {
+  const response = await fetch(`${API_BASE_URL}/api/tags`);
+  if (!response.ok) {
+    throw new Error('Falha ao carregar as tags.');
+  }
+  return response.json();
+}
 
 export async function fetchAllArtworks(): Promise<ApiArtwork[]> {
   const response = await fetch(`${API_BASE_URL}/api/artworks`);
   if (!response.ok) {
-    throw new Error('Falha ao carregar as obras do Discover.');
+    throw new Error('Falha ao carregar as obras para a busca.');
   }
   return response.json();
 }

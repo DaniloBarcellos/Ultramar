@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ArtworkCard, type ArtworkCardItem } from '../components/ArtworkCard';
 import {
   CarouselRowSkeleton,
   FeaturedCardSkeleton,
 } from '../components/ArtworkSkeletons';
 import { LazyCarouselRow } from '../components/LazyCarouselRow';
-import {
-  DISCOVER_SECTIONS,
-  FEATURED_DISCOVER_CARD,
-  FILTER_OPTIONS,
-} from '../data/discover-sections';
+import { ARTWORK_CATEGORIES } from '../data/new-artwork-options';
 import { fetchArtists, type DbUserAccount } from '../services/api';
-import { fetchAllArtworks, type ApiArtwork } from '../services/artworks';
+import {
+  fetchAllArtworks,
+  fetchCategoryArtworks,
+  fetchDiscoverSections,
+  type ApiArtwork,
+  type DiscoverSection,
+} from '../services/artworks';
 
 interface DiscoverScreenProps {
   scrollContainerRef: RefObject<HTMLElement | null>;
@@ -20,17 +22,13 @@ interface DiscoverScreenProps {
   onSelectArtist: (artist: DbUserAccount) => void;
 }
 
-const CARDS_PER_SECTION = 6;
 const SKELETON_ROWS = 4;
+const NO_FILTER = 'limpar';
+const FILTER_OPTIONS: readonly string[] = [NO_FILTER, ...ARTWORK_CATEGORIES];
 
-function shuffleArtworks(items: ApiArtwork[]): ApiArtwork[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
+// Busca sem diferenciar maiúsculas nem acentos.
+const toSearchText = (text: string): string =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function DiscoverScreen({
   scrollContainerRef,
@@ -40,14 +38,20 @@ export function DiscoverScreen({
 }: DiscoverScreenProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [artists, setArtists] = useState<DbUserAccount[]>([]);
-  const [dbArtworks, setDbArtworks] = useState<ApiArtwork[]>([]);
-  const [randomSeed, setRandomSeed] = useState<number>(0);
-  const [selectedFilter, setSelectedFilter] = useState<string>('limpar');
+  const [sections, setSections] = useState<DiscoverSection[]>([]);
+  const [featuredWork, setFeaturedWork] = useState<ApiArtwork | null>(null);
+  const [isLoadingSections, setIsLoadingSections] = useState<boolean>(true);
+  const [selectedFilter, setSelectedFilter] = useState<string>(NO_FILTER);
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
-  const [isLoadingArtworks, setIsLoadingArtworks] = useState<boolean>(true);
-  // Sorteio feito uma vez ao carregar: antes era refeito a cada tecla na busca,
-  // trocando as capas e baixando imagens de novo.
-  const [sectionWorks, setSectionWorks] = useState<Record<string, ApiArtwork[]>>({});
+  // null no lugar das obras: a consulta falhou.
+  const [categoryResult, setCategoryResult] = useState<{
+    category: string;
+    works: ApiArtwork[] | null;
+  } | null>(null);
+  const [searchableWorks, setSearchableWorks] = useState<ApiArtwork[] | null>(
+    null
+  );
+  const hasRequestedWorksRef = useRef<boolean>(false);
 
   useEffect(() => {
     fetchArtists()
@@ -58,35 +62,65 @@ export function DiscoverScreen({
       )
       .catch((err) => console.error('Erro ao carregar artistas:', err));
 
-    fetchAllArtworks()
-      .then((works) => {
-        setDbArtworks(works);
-        setSectionWorks(
-          Object.fromEntries(
-            DISCOVER_SECTIONS.map((section) => [
-              section.id,
-              shuffleArtworks(works).slice(0, CARDS_PER_SECTION),
-            ])
-          )
-        );
-        setRandomSeed((prev) => prev + 1);
+    fetchDiscoverSections()
+      .then((loaded) => {
+        setSections(loaded);
+        const works = loaded.flatMap((section) => section.artworks);
+        setFeaturedWork(works[Math.floor(Math.random() * works.length)] ?? null);
       })
-      .catch((err) => console.error('Erro ao carregar artes:', err))
-      .finally(() => setIsLoadingArtworks(false));
+      .catch((err) => console.error('Erro ao carregar seções:', err))
+      .finally(() => setIsLoadingSections(false));
   }, []);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredArtists =
-    normalizedQuery.length > 0
-      ? artists.filter((artist) =>
-          artist.name.toLowerCase().includes(normalizedQuery)
-        )
-      : [];
+  useEffect(() => {
+    if (selectedFilter === NO_FILTER) return;
+    let isCurrent = true;
 
-  const visibleSections =
-    selectedFilter === 'limpar'
-      ? DISCOVER_SECTIONS
-      : DISCOVER_SECTIONS.filter((section) => section.title === selectedFilter);
+    fetchCategoryArtworks(selectedFilter)
+      .catch((err) => {
+        console.error('Erro ao filtrar por categoria:', err);
+        return null;
+      })
+      .then((works) => {
+        if (isCurrent) setCategoryResult({ category: selectedFilter, works });
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedFilter]);
+
+  // As obras da busca só são baixadas quando alguém usa a busca.
+  const loadSearchableWorks = (): void => {
+    if (hasRequestedWorksRef.current) return;
+    hasRequestedWorksRef.current = true;
+    fetchAllArtworks()
+      .then(setSearchableWorks)
+      .catch((err) => {
+        console.error('Erro ao carregar obras para a busca:', err);
+        // Continua achando artistas; a próxima tecla tenta de novo.
+        setSearchableWorks([]);
+        hasRequestedWorksRef.current = false;
+      });
+  };
+
+  const normalizedQuery = toSearchText(searchQuery.trim());
+  const hasQuery = normalizedQuery.length > 0;
+  const matchesQuery = (text: string | null): boolean =>
+    toSearchText(text ?? '').includes(normalizedQuery);
+
+  const filteredArtists = hasQuery
+    ? artists.filter((artist) => matchesQuery(artist.name))
+    : [];
+  const filteredWorks = hasQuery
+    ? (searchableWorks ?? []).filter(
+        (work) => matchesQuery(work.title) || matchesQuery(work.tag)
+      )
+    : [];
+
+  const isFiltering = selectedFilter !== NO_FILTER;
+  const isLoadingCategory =
+    isFiltering && categoryResult?.category !== selectedFilter;
 
   const artistNames = useMemo(
     () => new Map(artists.map((artist) => [artist.user_id, artist.name])),
@@ -112,14 +146,8 @@ export function DiscoverScreen({
     },
   });
 
-  // Card em destaque usa uma arte real aleatória se existir no banco
-  const featuredCard: ArtworkCardItem =
-    dbArtworks.length > 0
-      ? mapDbArtworkToCard(
-          dbArtworks[randomSeed % dbArtworks.length],
-          'featured'
-        )
-      : FEATURED_DISCOVER_CARD;
+  const handleSelectWork = (item: ArtworkCardItem): void =>
+    onSelectArtwork({ ...item, id: item.id.split('__')[0] });
 
   const handleSelectFilter = (option: string): void => {
     setSelectedFilter(option);
@@ -140,9 +168,13 @@ export function DiscoverScreen({
           <input
             type="text"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Buscar artista..."
-            aria-label="Buscar artista"
+            onFocus={loadSearchableWorks}
+            onChange={(event) => {
+              loadSearchableWorks();
+              setSearchQuery(event.target.value);
+            }}
+            placeholder="Buscar artista, obra ou tag..."
+            aria-label="Buscar artista, obra ou tag"
             className="flex-1 h-10 px-4 rounded-full bg-[#242426] border border-[#E9E8FF]/15 text-sm text-[#E9E8FF] placeholder-[#E9E8FF]/40 focus:outline-none focus:border-[#467DD1]"
           />
 
@@ -177,11 +209,13 @@ export function DiscoverScreen({
           </button>
         </div>
 
-        {normalizedQuery.length > 0 && (
+        {hasQuery && (
           <div className="rounded-2xl bg-[#242426] border border-[#E9E8FF]/20 shadow-xl overflow-hidden">
-            {filteredArtists.length === 0 ? (
+            {filteredArtists.length + filteredWorks.length === 0 ? (
               <p className="px-4 py-3 text-xs text-[#E9E8FF]/60">
-                Nenhum artista encontrado para "{searchQuery}".
+                {searchableWorks
+                  ? `Nenhum resultado para "${searchQuery}".`
+                  : 'Buscando...'}
               </p>
             ) : (
               <div className="divide-y divide-[#E9E8FF]/10">
@@ -221,33 +255,65 @@ export function DiscoverScreen({
                     </span>
                   </button>
                 ))}
+                {filteredWorks.map((work) => (
+                  <button
+                    key={work.art_id}
+                    type="button"
+                    onClick={() =>
+                      handleSelectWork(mapDbArtworkToCard(work, 'search'))
+                    }
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#467DD1]/15 transition-colors text-left cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-[#2A2D34] overflow-hidden shrink-0">
+                      <img
+                        src={work.images[0]}
+                        alt=""
+                        loading="lazy"
+                        className={`w-full h-full object-cover ${
+                          work.is_sensitive && blurContent ? 'blur-sm' : ''
+                        }`}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#E9E8FF] truncate">
+                        {work.title}
+                      </p>
+                      <p className="text-[11px] text-[#E9E8FF]/60 truncate">
+                        {[work.tag, artistNames.get(work.artist_id)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                  </button>
+                ))}
               </div>
             )}
           </div>
         )}
       </div>
 
-      {isLoadingArtworks ? (
+      {/* Some com o filtro ligado: o destaque pode ser de outra categoria. */}
+      {isFiltering ? null : isLoadingSections ? (
         <FeaturedCardSkeleton />
       ) : (
-        <ArtworkCard
-          item={featuredCard}
-          variant="featured"
-          onSelect={(item) =>
-            onSelectArtwork({ ...item, id: item.id.split('__')[0] })
-          }
-        />
+        featuredWork && (
+          <ArtworkCard
+            item={mapDbArtworkToCard(featuredWork, 'featured')}
+            variant="featured"
+            onSelect={handleSelectWork}
+          />
+        )
       )}
 
       <div className="relative flex items-center justify-between pt-1">
         <h1 className="text-base font-bold text-[#4273B8]">
-          {selectedFilter === 'limpar' ? 'Categorias' : selectedFilter}
+          {isFiltering ? selectedFilter : 'Categorias'}
         </h1>
 
         <button
           type="button"
           onClick={() => setIsFilterMenuOpen((prev) => !prev)}
-          aria-label="Filtrar seções"
+          aria-label="Filtrar por categoria"
           aria-expanded={isFilterMenuOpen}
           className="p-2 rounded-full border border-[#E9E8FF]/25 hover:border-[#467DD1] text-[#467DD1] flex items-center justify-center transition-colors cursor-pointer"
         >
@@ -292,29 +358,44 @@ export function DiscoverScreen({
       </div>
 
       <div className="flex flex-col gap-5">
-        {isLoadingArtworks
-          ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
-              <CarouselRowSkeleton key={index} />
-            ))
-          : visibleSections.map((section) => {
-            const sectionCards: readonly ArtworkCardItem[] =
-              dbArtworks.length > 0
-                ? (sectionWorks[section.id] ?? []).map((work, idx) =>
-                    mapDbArtworkToCard(work, `${section.id}-${idx}`)
-                  )
-                : section.cards;
-
-            return (
-              <LazyCarouselRow
-                key={section.id}
-                title={section.title}
-                items={sectionCards}
-                onSelectCard={(item) =>
-                  onSelectArtwork({ ...item, id: item.id.split('__')[0] })
-                }
-              />
-            );
-            })}
+        {(isFiltering ? isLoadingCategory : isLoadingSections) ? (
+          Array.from({ length: SKELETON_ROWS }, (_, index) => (
+            <CarouselRowSkeleton key={index} />
+          ))
+        ) : isFiltering ? (
+          categoryResult?.works?.length ? (
+            <div className="flex flex-wrap gap-2.5">
+              {categoryResult.works.map((work) => (
+                <ArtworkCard
+                  key={work.art_id}
+                  item={mapDbArtworkToCard(work, 'filter')}
+                  onSelect={handleSelectWork}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#4273B8]/65">
+              {categoryResult?.works
+                ? 'Nenhuma obra nesta categoria ainda.'
+                : 'Não foi possível carregar as obras.'}
+            </p>
+          )
+        ) : sections.length === 0 ? (
+          <p className="text-xs text-[#4273B8]/65">
+            Nenhuma obra para mostrar agora.
+          </p>
+        ) : (
+          sections.map((section) => (
+            <LazyCarouselRow
+              key={section.id}
+              title={section.title}
+              items={section.artworks.map((work) =>
+                mapDbArtworkToCard(work, section.id)
+              )}
+              onSelectCard={handleSelectWork}
+            />
+          ))
+        )}
       </div>
 
       <div className="pt-4 flex justify-center">
